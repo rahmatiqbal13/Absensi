@@ -1,8 +1,10 @@
-import { CalendarOff, ClipboardList, Palmtree, XCircle } from "lucide-react";
+import { CalendarOff, CircleAlert, ClipboardList, Palmtree, XCircle } from "lucide-react";
 import { AttendanceStatusBadge } from "@/components/attendance-status-badge";
 import { EmptyState } from "@/components/empty-state";
 import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 import type { AttendanceStatus } from "@/lib/attendance/status";
+import { ABSEN_SEKALI_LABEL, type DailyRow } from "@/lib/laporan/employee-daily";
 
 export type AttendanceRecord = {
   tanggal: string;
@@ -22,7 +24,20 @@ export type AttendanceRecord = {
   menitLembur?: number;
   /** A day off with approved lembur but no clock-in. */
   lemburTanpaAbsen?: boolean;
+  /** Only clocked in (or only out) that day: work time counts as 0 until corrected. */
+  absenSekali?: DailyRow["absenSekali"];
 };
+
+/** "Hanya absen masuk" / "Hanya absen pulang", in the single-clock colour. */
+export function AbsenSekaliNote({ record }: { record: AttendanceRecord }) {
+  if (!record.absenSekali) return null;
+  return (
+    <span className="inline-flex items-center gap-1 text-xs font-medium text-single-foreground">
+      <CircleAlert className="size-3.5" aria-hidden="true" />
+      {ABSEN_SEKALI_LABEL[record.absenSekali]}
+    </span>
+  );
+}
 
 /** "2j 05m" */
 export function formatLembur(menit: number): string {
@@ -126,7 +141,7 @@ export function HistoryList({
       {records.map((record) => {
         const tag = tags[record.tanggal];
         const row = (
-          <div className="flex items-center gap-3 px-3.5 py-3">
+          <div className={cn("flex items-center gap-3 px-3.5 py-3", record.absenSekali && "bg-single/70")}>
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="text-sm font-medium text-foreground">{formatDate(record.tanggal, "short")}</span>
               <span
@@ -138,6 +153,7 @@ export function HistoryList({
               >
                 {secondLine(record)}
               </span>
+              <AbsenSekaliNote record={record} />
               {(record.menitLembur ?? 0) > 0 && (
                 <span className="text-xs font-medium text-foreground">Lembur {formatLembur(record.menitLembur!)}</span>
               )}

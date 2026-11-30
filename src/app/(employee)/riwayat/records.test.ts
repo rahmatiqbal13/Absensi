@@ -49,4 +49,15 @@ describe("toRiwayatRecords", () => {
     ]);
     expect(out[1].menitLembur).toBe(480);
   });
+
+  it("carries the single-clock flag so the employee sees it", () => {
+    const out = toRiwayatRecords(
+      [row("2026-11-02", "hadir", { absenSekali: "masuk", durasiMenit: 0 }), row("2026-11-03", "hadir")],
+      "2026-11-19",
+    );
+    expect(out.map((r) => [r.tanggal, r.absenSekali])).toEqual([
+      ["2026-11-03", undefined],
+      ["2026-11-02", "masuk"],
+    ]);
+  });
 });

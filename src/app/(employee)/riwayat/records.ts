@@ -27,6 +27,7 @@ export function toRiwayatRecords(rows: readonly DailyRow[], today: string): Atte
       keterangan: r.kind === "libur" ? `Libur: ${r.keterangan}` : r.keterangan,
       menitLembur: r.menitLembur,
       lemburTanpaAbsen: isLemburNoShow(r),
+      ...(r.absenSekali ? { absenSekali: r.absenSekali } : {}),
     }))
     .reverse();
 }

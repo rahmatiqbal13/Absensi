@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { ABSEN_SEKALI_LABEL } from "@/lib/laporan/employee-daily";
 import type { AttendanceRecord } from "./history-list";
 
 const WEEK_HEAD = ["S", "S", "R", "K", "J", "S", "M"]; // Senin .. Minggu
@@ -50,7 +51,9 @@ export function MonthCalendar({
   const byDate = new Map(records.map((r) => [r.tanggal, r]));
 
   const counts: Partial<Record<LegendKey, number>> = {};
+  let absenSekali = 0;
   for (const r of records) {
+    if (r.absenSekali) absenSekali += 1;
     const k = keyOf(r);
     if (k !== "libur") counts[k] = (counts[k] ?? 0) + 1;
   }
@@ -95,6 +98,12 @@ export function MonthCalendar({
                   {legend.glyph}
                 </span>
               )}
+              {rec.absenSekali && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-0.5 right-0.5 size-2 rounded-full bg-single-solid ring-2 ring-background"
+                />
+              )}
             </>
           );
           const className = cn(
@@ -102,7 +111,7 @@ export function MonthCalendar({
             legend ? legend.cell : "border border-dashed border-input text-muted-foreground",
             ring,
           );
-          const label = `${d} ${legend?.label ?? rec.keterangan ?? "Libur"}`;
+          const label = `${d} ${legend?.label ?? rec.keterangan ?? "Libur"}${rec.absenSekali ? `, ${ABSEN_SEKALI_LABEL[rec.absenSekali].toLowerCase()}` : ""}`;
           const wrapped = wrapDay(rec, cell, { className, label });
           return (
             <span key={tanggal} className="contents">
@@ -129,6 +138,15 @@ export function MonthCalendar({
             <b className="font-mono text-foreground tabular-nums">{counts[k] ?? 0}</b>
           </li>
         ))}
+        {absenSekali > 0 && (
+          <li className="inline-flex items-center gap-1.5 text-[0.8rem] text-muted-foreground">
+            <span aria-hidden="true" className="grid size-[18px] place-items-center">
+              <span className="size-2 rounded-full bg-single-solid" />
+            </span>
+            Absen sekali
+            <b className="font-mono text-foreground tabular-nums">{absenSekali}</b>
+          </li>
+        )}
       </ul>
     </section>
   );

@@ -101,6 +101,11 @@ export default async function RiwayatPage({ searchParams }: { searchParams: Prom
                   ? `Lembur tercatat ${formatLembur(r.menitLembur!)}.`
                   : undefined
             }
+            warning={
+              r.absenSekali
+                ? `${r.absenSekali === "masuk" ? "Anda hanya absen masuk, tidak ada absen pulang" : "Anda hanya absen pulang, tidak ada absen masuk"}. Jam kerja hari ini dihitung 0 sampai dikoreksi.`
+                : undefined
+            }
             tag={tags[r.tanggal]}
             correction={
               r.tanggal >= minDate
