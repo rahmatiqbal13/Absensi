@@ -1,14 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/server";
 import { purgeIdentityFiles } from "@/lib/employees/purge-identity-files";
+import { bearerMatches } from "@/lib/security/bearer";
 
 // Daily purge of document photos of long-nonaktif employees (pg_cron, 0073).
 // Called with `Authorization: Bearer $CRON_SECRET`; safe to repeat.
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
+  if (!bearerMatches(request.headers.get("authorization"), process.env.CRON_SECRET)) {
     return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
   }
   const res = await purgeIdentityFiles(createServiceRoleSupabaseClient());

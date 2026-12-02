@@ -58,6 +58,9 @@ const cfg = {
   port: Number(process.env.PUSH_PORT ?? 8014),
   // "No Mesin" di menu Jaringan mesin (dev_id). Kosong = terima dari mesin mana pun.
   mesinId: (process.env.MESIN_ID ?? "").trim(),
+  // IP mesin absensi (dipisah spasi/koma). Bila diisi, kiriman dari alamat lain
+  // di jaringan ditolak — dev_id saja mudah dipalsukan siapa pun di Wi-Fi kantor.
+  mesinIps: (process.env.MESIN_IP ?? "").split(/[\s,]+/).filter(Boolean),
   kirimDetik: Math.max(5, Number(process.env.KIRIM_DETIK ?? 15)),
   // Bentuk badan perintah ke mesin: "fk" = 4 byte panjang (LE) + JSON + NUL,
   // seperti yang dikirim mesin; "json" = JSON polos (varian R6).
@@ -463,6 +466,11 @@ function enrollIdentity(json) {
 
 function startPush() {
   const server = net.createServer((socket) => {
+    const from = (socket.remoteAddress ?? "").replace(/^::ffff:/, "");
+    if (cfg.mesinIps.length && !cfg.mesinIps.includes(from)) {
+      log(`Koneksi dari ${from || "?"} ditolak (bukan MESIN_IP).`);
+      return socket.destroy();
+    }
     let buf = Buffer.alloc(0);
     let handled = false;
     socket.setTimeout(30_000, () => socket.destroy());

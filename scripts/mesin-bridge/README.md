@@ -25,6 +25,7 @@ Cara tanpa jaringan tetap tersedia: **Pengaturan → Mesin absensi → Impor fil
 3. **Laptop/PC kantor** — salin folder ini, buat `bridge.env` dari `bridge.env.example`:
    `MODE=push`, `APP_URL`, `MESIN_ABSENSI_TOKEN`, `PUSH_PORT=8014`,
    `MESIN_ID` = "No Mesin" di menu Jaringan mesin.
+   `MESIN_IP` = IP mesin absensi (disarankan). Bila diisi, hanya mesin itu yang boleh mengirim scan; tanpa ini siapa pun di jaringan kantor bisa mengirim scan palsu ke jembatan.
 4. **IP laptop harus tetap** — minta admin jaringan membuat *DHCP reservation* untuk
    MAC Wi-Fi laptop (macOS: System Settings → Wi-Fi → Details → alamat MAC Wi-Fi —
    matikan "Private Wi-Fi address" untuk jaringan kantor). Tanpa ini IP laptop berganti

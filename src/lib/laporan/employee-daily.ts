@@ -1,3 +1,4 @@
+import { csvSafe } from "@/lib/security/csv-safe";
 import { jakartaMinutesOfDay, scheduleMinutes } from "@/lib/payroll/minutes";
 import { approvedOvertimeMinutes, restDayOvertimeMinutes, type ApprovedOvertime } from "@/lib/payroll/overtime";
 import type { Roster } from "@/lib/schedule/roster";
@@ -332,7 +333,7 @@ export function dailyStatusLabel(r: DailyRow): string {
 }
 
 function csvField(v: string | number): string {
-  const s = String(v);
+  const s = csvSafe(v);
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 

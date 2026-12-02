@@ -3,7 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { getCurrentEmployee } from "@/lib/auth/session";
 import { normalizeHex } from "@/lib/branding/accent";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { createServerSupabaseClient, createServiceRoleSupabaseClient } from "@/lib/supabase/server";
+import { currentSessionId, verifyMfaCode } from "@/lib/auth/mfa";
+import { HR_MFA_AVAILABLE } from "@/lib/auth/mfa-paths";
 import { CONTRACT_SETTINGS_COLUMNS } from "@/lib/employees/contract-settings";
 import { parseKlausul } from "@/lib/employees/contract-clauses";
 
@@ -176,6 +178,44 @@ export async function saveContractSettings(formData: FormData): Promise<Result> 
   if (!data || data.length === 0) {
     return { ok: false, error: "Gagal menyimpan — Anda tidak berhak atau data tidak ditemukan." };
   }
+  revalidatePath("/pengaturan/instansi");
+  return { ok: true };
+}
+
+/**
+ * Turns verifikasi dua langkah (0076) on — only after the super admin entered
+ * a code from their own email, so delivery is proven before HR depends on it.
+ * The same code verifies the current session, so nobody is locked out.
+ */
+export async function enableHrMfa(formData: FormData): Promise<Result> {
+  const { db, me, denied } = await gate();
+  if (denied) return denied;
+  if (!HR_MFA_AVAILABLE) return { ok: false, error: "Verifikasi dua langkah sedang dijeda." };
+  const sessionId = await currentSessionId(db);
+  if (!sessionId) return { ok: false, error: "Sesi tidak valid. Silakan masuk lagi." };
+  const service = createServiceRoleSupabaseClient();
+  const r = await verifyMfaCode(service, me!.id, sessionId, String(formData.get("kode") ?? ""));
+  if (!r.ok) return r;
+  return setHrMfa(db, me!.id, true);
+}
+
+export async function disableHrMfa(): Promise<Result> {
+  const { db, me, denied } = await gate();
+  if (denied) return denied;
+  return setHrMfa(db, me!.id, false);
+}
+
+async function setHrMfa(db: Awaited<ReturnType<typeof createServerSupabaseClient>>, actorId: string, on: boolean): Promise<Result> {
+  // Through RLS (app_settings_write → is_super_admin()), not the service role.
+  const { data, error } = await db.from("app_settings").update({ mfa_hr_wajib: on }).eq("id", 1).select("id");
+  if (error || !data?.length) {
+    console.error("setHrMfa: update failed", error);
+    return { ok: false, error: "Gagal menyimpan. Sudahkah migrasi 0076 dijalankan?" };
+  }
+  const { error: auditErr } = await createServiceRoleSupabaseClient()
+    .from("audit_logs")
+    .insert({ actor_id: actorId, target_employee_id: actorId, aksi: on ? "mfa_enabled" : "mfa_disabled", detail: {} });
+  if (auditErr) console.error("setHrMfa: audit failed", auditErr);
   revalidatePath("/pengaturan/instansi");
   return { ok: true };
 }

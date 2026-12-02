@@ -1,4 +1,5 @@
 import type { RecapRow } from "./attendance-recap";
+import { csvSafe } from "@/lib/security/csv-safe";
 
 const HEADER = [
   "Nama", "Hadir", "Terlambat", "Pulang Cepat", "Di Luar Lokasi",
@@ -6,7 +7,7 @@ const HEADER = [
 ];
 
 function csvField(value: string | number): string {
-  const s = String(value);
+  const s = csvSafe(value);
   if (/[",\r\n]/.test(s)) {
     return `"${s.replace(/"/g, '""')}"`;
   }

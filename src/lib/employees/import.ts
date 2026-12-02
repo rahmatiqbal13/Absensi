@@ -1,3 +1,4 @@
+import { csvSafe } from "@/lib/security/csv-safe";
 import { validateEmployeeInput, type EmployeeFormInput } from "./employee-form";
 
 /**
@@ -169,6 +170,7 @@ export function validateImport(
   return { ok: true, rows };
 }
 
-export function csvCell(v: string): string {
+export function csvCell(raw: string): string {
+  const v = csvSafe(raw);
   return /[",;\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
 }

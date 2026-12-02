@@ -32,8 +32,8 @@ const KATEGORI_AKSI: Record<Exclude<AuditKategori, "lainnya">, string[]> = {
     "mesin_absensi_import",
     "employee_pin_mesin_set",
   ],
-  hapus: ["employee_deactivated", "employee_deleted", "branch_deleted", "contract_deleted", "contract_signed_removed", "identity_file_removed"],
-  setujui: ["identity_verified", "leave_approved", "attendance_correction_approved", "work_request_approved"],
+  hapus: ["employee_deactivated", "employee_deleted", "branch_deleted", "contract_deleted", "contract_signed_removed", "identity_file_removed", "mfa_disabled"],
+  setujui: ["mfa_enabled", "identity_verified", "leave_approved", "attendance_correction_approved", "work_request_approved"],
   tolak: ["leave_rejected", "attendance_correction_rejected", "work_request_rejected"],
 };
 
