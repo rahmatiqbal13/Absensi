@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getCurrentEmployee } from "@/lib/auth/session";
 import { normalizeHex } from "@/lib/branding/accent";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { CONTRACT_SETTINGS_COLUMNS } from "@/lib/employees/contract-settings";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -136,5 +137,39 @@ export async function removeLogo(): Promise<Result> {
     if (rmErr) console.error("removeLogo: file cleanup failed", rmErr);
   }
   revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+const CONTRACT_MAX: Record<keyof typeof CONTRACT_SETTINGS_COLUMNS, number> = {
+  penandatanganNama: 150,
+  penandatanganNip: 30,
+  penandatanganJabatan: 200,
+  unitKerja: 150,
+  singkatanInstansi: 50,
+  tempat: 300,
+  kota: 60,
+  ketentuanIstirahat: 600,
+};
+
+/** PIHAK PERTAMA and the fixed lines of the generated surat perjanjian kerja (0071). */
+export async function saveContractSettings(formData: FormData): Promise<Result> {
+  const { db, denied } = await gate();
+  if (denied) return denied;
+
+  const update: Record<string, string | null> = {};
+  for (const [key, col] of Object.entries(CONTRACT_SETTINGS_COLUMNS) as [keyof typeof CONTRACT_SETTINGS_COLUMNS, string][]) {
+    const v = String(formData.get(col) ?? "").trim();
+    if (v.length > CONTRACT_MAX[key]) return { ok: false, error: "Salah satu isian terlalu panjang." };
+    update[col] = v || null;
+  }
+  const { data, error } = await db.from("app_settings").update(update).eq("id", 1).select("id");
+  if (error) {
+    console.error("saveContractSettings: update failed", error);
+    return { ok: false, error: "Gagal menyimpan pengaturan kontrak. Sudahkah migrasi 0071 dijalankan?" };
+  }
+  if (!data || data.length === 0) {
+    return { ok: false, error: "Gagal menyimpan — Anda tidak berhak atau data tidak ditemukan." };
+  }
+  revalidatePath("/pengaturan/instansi");
   return { ok: true };
 }

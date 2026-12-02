@@ -11,6 +11,12 @@ export type PersonalData = {
   alamat_ktp: string | null;
   alamat_domisili: string | null;
   pendidikan_terakhir: (typeof PENDIDIKAN_OPTIONS)[number] | null;
+  /** 0071: "Sistem Informasi" — the study programme, shown as "S1 – Sistem Informasi". */
+  jurusan: string | null;
+  /** 0071: "Dr." */
+  gelar_depan: string | null;
+  /** 0071: "S.Kom." */
+  gelar_belakang: string | null;
 };
 
 const text = (v: unknown, max: number) => {
@@ -44,6 +50,9 @@ export function validatePersonalData(
       alamat_ktp: text(raw.alamat_ktp, 300),
       alamat_domisili: text(raw.alamat_domisili, 300),
       pendidikan_terakhir: pendidikan as PersonalData["pendidikan_terakhir"],
+      jurusan: text(raw.jurusan, 100),
+      gelar_depan: text(raw.gelar_depan, 30),
+      gelar_belakang: text(raw.gelar_belakang, 60),
     },
   };
 }
@@ -52,4 +61,16 @@ export function validatePersonalData(
 export function formatNomorPegawai(n: string | null | undefined): string | null {
   if (!n) return null;
   return /^\d{17}$/.test(n) ? `${n.slice(0, 8)} ${n.slice(8, 14)} ${n.slice(14)}` : n;
+}
+
+/** "Dr. Budi Santoso, S.Pd., M.Kes." from the name and optional gelar. */
+export function namaBergelar(nama: string, gelarDepan?: string | null, gelarBelakang?: string | null): string {
+  const depan = gelarDepan?.trim();
+  const belakang = gelarBelakang?.trim().replace(/^,\s*/, "");
+  return `${depan ? `${depan} ` : ""}${nama.trim()}${belakang ? `, ${belakang}` : ""}`;
+}
+
+/** "S1 – Sistem Informasi", or just the level / programme when one is missing. */
+export function formatPendidikan(level: string | null | undefined, jurusan: string | null | undefined): string | null {
+  return [level, jurusan?.trim()].filter(Boolean).join(" – ") || null;
 }

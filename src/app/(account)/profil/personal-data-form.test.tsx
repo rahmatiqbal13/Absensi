@@ -12,6 +12,9 @@ const defaults: PersonalData = {
   jenis_kelamin: "L",
   agama: "Islam",
   pendidikan_terakhir: "S1",
+  jurusan: null,
+  gelar_depan: null,
+  gelar_belakang: null,
   alamat_ktp: null,
   alamat_domisili: null,
 };
@@ -22,7 +25,7 @@ describe("PersonalDataForm", () => {
     expect(screen.getByText("Surabaya")).toBeInTheDocument();
     expect(screen.getByText("5 Januari 1995")).toBeInTheDocument();
     expect(screen.getByText("Laki-laki")).toBeInTheDocument();
-    expect(screen.getAllByText("Belum diisi")).toHaveLength(2);
+    expect(screen.getAllByText("Belum diisi")).toHaveLength(3);
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /simpan/i })).not.toBeInTheDocument();
   });

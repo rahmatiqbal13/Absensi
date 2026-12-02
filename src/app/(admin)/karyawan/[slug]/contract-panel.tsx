@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { FilePlus2, FileSignature, Trash2, TriangleAlert } from "lucide-react";
+import { FileDown, FilePlus2, FileSignature, Trash2, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { Field } from "@/components/field";
 import { EmptyState } from "@/components/empty-state";
@@ -71,10 +71,16 @@ export function ContractPanel({
   tanggalMulaiKerja,
   addContract,
   deleteContract,
+  suratHref,
+  suratMissing,
 }: {
   contracts: Contract[];
   today: string;
   tanggalMulaiKerja: string;
+  /** "/karyawan/<slug>/kontrak": the .docx surat is at <this>/<contract id>; omitted = feature hidden. */
+  suratHref?: string;
+  /** Data the surat needs but is missing (filled with dots). */
+  suratMissing?: string[];
   addContract: (fd: FormData) => Promise<Result>;
   deleteContract: (contractId: string) => Promise<Result>;
 }) {
@@ -150,7 +156,12 @@ export function ContractPanel({
                     </p>
                     {c.catatan && <p className="text-sm text-muted-foreground italic">“{c.catatan}”</p>}
                   </div>
-                  <DeleteContractButton onConfirm={() => deleteContract(c.id)} />
+                  <div className="flex items-center gap-1">
+                    {suratHref && c.jenis === "pkwt" && c.tanggal_selesai && (
+                      <SuratDialog href={`${suratHref}/${c.id}`} today={today} missing={suratMissing ?? []} />
+                    )}
+                    <DeleteContractButton onConfirm={() => deleteContract(c.id)} />
+                  </div>
                 </li>
               ))}
             </ul>
@@ -158,6 +169,52 @@ export function ContractPanel({
         </Card>
       )}
     </div>
+  );
+}
+
+/** Download the surat perjanjian kerja (.docx) for one PKWT contract. */
+function SuratDialog({ href, today, missing }: { href: string; today: string; missing: string[] }) {
+  const [tanggal, setTanggal] = useState(today);
+  return (
+    <Dialog onOpenChange={(o) => o && setTanggal(today)}>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm">
+          <FileDown className="size-4" aria-hidden="true" /> Surat perjanjian
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Unduh surat perjanjian kerja</DialogTitle>
+          <DialogDescription>
+            File Word (.docx) terisi otomatis dari data karyawan, jadwal kerja, dan Pengaturan › Instansi. Nomor surat
+            dikosongkan untuk diisi setelah penomoran.
+          </DialogDescription>
+        </DialogHeader>
+        {missing.length > 0 && (
+          <Alert>
+            <TriangleAlert className="size-4" aria-hidden="true" />
+            <AlertDescription>
+              <p>Data berikut belum ada dan akan tertulis titik-titik:</p>
+              <ul className="mt-1 list-disc pl-5">
+                {missing.map((m) => (
+                  <li key={m}>{m}</li>
+                ))}
+              </ul>
+            </AlertDescription>
+          </Alert>
+        )}
+        <Field id="tanggal_ttd" label="Tanggal penandatanganan" hint="Ditulis di pembuka (“Pada hari ini …”) dan di atas tanda tangan.">
+          <Input type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} required />
+        </Field>
+        <DialogFooter>
+          <Button asChild disabled={!tanggal}>
+            <a href={`${href}?tanggal=${encodeURIComponent(tanggal)}`} download>
+              <FileDown className="size-4" aria-hidden="true" /> Unduh .docx
+            </a>
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

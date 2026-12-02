@@ -14,6 +14,7 @@ import {
   JENIS_KELAMIN_LABEL,
   PENDIDIKAN_OPTIONS,
   formatNomorPegawai,
+  formatPendidikan,
   type PersonalData,
 } from "@/lib/employees/personal-data";
 
@@ -25,6 +26,9 @@ const FIELDS = [
   "jenis_kelamin",
   "agama",
   "pendidikan_terakhir",
+  "jurusan",
+  "gelar_depan",
+  "gelar_belakang",
   "alamat_ktp",
   "alamat_domisili",
 ] as const;
@@ -41,7 +45,8 @@ function ReadOnly({ data }: { data: PersonalData }) {
     ["Tanggal lahir", data.tanggal_lahir ? formatTanggal(data.tanggal_lahir) : null],
     ["Jenis kelamin", data.jenis_kelamin ? JENIS_KELAMIN_LABEL[data.jenis_kelamin] : null],
     ["Agama", v(data.agama)],
-    ["Pendidikan terakhir", v(data.pendidikan_terakhir)],
+    ["Pendidikan terakhir", formatPendidikan(v(data.pendidikan_terakhir), v(data.jurusan))],
+    ["Gelar", [v(data.gelar_depan), v(data.gelar_belakang)].filter(Boolean).join(" · ") || null],
     ["Alamat sesuai KTP", v(data.alamat_ktp)],
     ["Alamat domisili", v(data.alamat_domisili) ?? (v(data.alamat_ktp) ? "Sama dengan alamat KTP" : null)],
   ];
@@ -159,6 +164,15 @@ export function PersonalDataForm({
               <option key={p} value={p}>{p}</option>
             ))}
           </NativeSelect>
+        </Field>
+        <Field id="jurusan" label="Jurusan / program studi" hint="Mis. Sistem Informasi. Dipakai di surat kontrak.">
+          <Input name="jurusan" defaultValue={saved.jurusan ?? ""} maxLength={100} />
+        </Field>
+        <Field id="gelar_depan" label="Gelar depan" hint="Mis. Dr. Kosongkan bila tidak ada.">
+          <Input name="gelar_depan" defaultValue={saved.gelar_depan ?? ""} maxLength={30} />
+        </Field>
+        <Field id="gelar_belakang" label="Gelar belakang" hint="Mis. S.Kom. Kosongkan bila tidak ada.">
+          <Input name="gelar_belakang" defaultValue={saved.gelar_belakang ?? ""} maxLength={60} />
         </Field>
       </div>
       <Field id="alamat_ktp" label="Alamat sesuai KTP">

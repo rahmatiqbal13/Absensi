@@ -23,6 +23,8 @@ import { PersonalDataCard } from "./personal-data-card";
 import { formatNomorPegawai, type PersonalData } from "@/lib/employees/personal-data";
 import { toJakartaDateOnly } from "@/lib/attendance/jakarta-date";
 import type { Contract } from "@/lib/employees/contracts";
+import { missingContractData } from "@/lib/employees/contract-document";
+import { loadContractDocBase } from "@/lib/employees/load-contract-doc";
 
 export default async function KaryawanDetailPage({
   params,
@@ -82,10 +84,11 @@ export default async function KaryawanDetailPage({
     // 0056 columns, own query so a pre-migration database just hides the card.
     db
       .from("employees")
-      .select("nomor_pegawai, tempat_lahir, tanggal_lahir, jenis_kelamin, agama, alamat_ktp, alamat_domisili, pendidikan_terakhir")
+      .select("nomor_pegawai, tempat_lahir, tanggal_lahir, jenis_kelamin, agama, alamat_ktp, alamat_domisili, pendidikan_terakhir, jurusan, gelar_depan, gelar_belakang")
       .eq("id", id)
       .maybeSingle(),
   ]);
+  const suratBase = await loadContractDocBase(db, id);
   // Pre-0049 the table doesn't exist: show an empty contract history.
   if (contractsError) console.error("KaryawanDetailPage: contracts lookup failed", contractsError);
   if (branchesError) console.error("KaryawanDetailPage: branches lookup failed", branchesError);
@@ -175,6 +178,8 @@ export default async function KaryawanDetailPage({
             tanggalMulaiKerja={emp.tanggal_mulai_kerja}
             addContract={addContract.bind(null, emp.id)}
             deleteContract={deleteContract.bind(null, emp.id)}
+            suratHref={suratBase ? `${paths.karyawan(found.slug)}/kontrak` : undefined}
+            suratMissing={suratBase ? missingContractData(suratBase) : undefined}
           />
         }
         riwayatSlot={

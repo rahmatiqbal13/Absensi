@@ -55,7 +55,7 @@ export default async function ProfilPage() {
     // section is simply hidden.
     db
       .from("employees")
-      .select("nomor_pegawai, tempat_lahir, tanggal_lahir, jenis_kelamin, agama, alamat_ktp, alamat_domisili, pendidikan_terakhir")
+      .select("nomor_pegawai, tempat_lahir, tanggal_lahir, jenis_kelamin, agama, alamat_ktp, alamat_domisili, pendidikan_terakhir, jurusan, gelar_depan, gelar_belakang")
       .eq("id", me.id)
       .maybeSingle(),
   ]);

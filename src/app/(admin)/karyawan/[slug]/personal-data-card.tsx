@@ -17,7 +17,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { JENIS_KELAMIN_LABEL, formatNomorPegawai, type PersonalData } from "@/lib/employees/personal-data";
+import { JENIS_KELAMIN_LABEL, formatNomorPegawai, formatPendidikan, type PersonalData } from "@/lib/employees/personal-data";
 import { formatTanggal } from "@/lib/employees/contracts";
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -37,7 +37,8 @@ export function PersonalDataCard({
     ["Tempat, tanggal lahir", [data.tempat_lahir, data.tanggal_lahir ? formatTanggal(data.tanggal_lahir) : null].filter(Boolean).join(", ") || "—"],
     ["Jenis kelamin", data.jenis_kelamin ? JENIS_KELAMIN_LABEL[data.jenis_kelamin] : "—"],
     ["Agama", data.agama ?? "—"],
-    ["Pendidikan terakhir", data.pendidikan_terakhir ?? "—"],
+    ["Pendidikan terakhir", formatPendidikan(data.pendidikan_terakhir, data.jurusan) ?? "—"],
+    ["Gelar", [data.gelar_depan, data.gelar_belakang].filter(Boolean).join(" · ") || "—"],
     ["Alamat KTP", data.alamat_ktp ?? "—"],
     ["Alamat domisili", data.alamat_domisili ?? (data.alamat_ktp ? "Sama dengan KTP" : "—")],
   ];
