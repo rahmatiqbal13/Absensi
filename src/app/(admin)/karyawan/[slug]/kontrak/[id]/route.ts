@@ -7,6 +7,7 @@ import { toJakartaDateOnly } from "@/lib/attendance/jakarta-date";
 import { buildContractDoc } from "@/lib/employees/contract-document";
 import { logoFromDataUrl, renderContractDocx } from "@/lib/employees/contract-docx";
 import { loadContractDocBase } from "@/lib/employees/load-contract-doc";
+import { klausulFromDb } from "@/lib/employees/contract-clauses";
 
 // docx packs with JSZip (Node Buffer).
 export const runtime = "nodejs";
@@ -29,7 +30,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
 
   const { data: contract } = await db
     .from("employee_contracts")
-    .select("jenis, tanggal_mulai, tanggal_selesai")
+    // "*": klausul_khusus / gaji_kontrak exist from 0074 on.
+    .select("*")
     .eq("id", id)
     .eq("employee_id", found.id)
     .maybeSingle();
@@ -46,7 +48,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
 
   const doc = buildContractDoc({
     ...base,
-    contract: { tanggalMulai: contract.tanggal_mulai, tanggalSelesai: contract.tanggal_selesai },
+    contract: {
+      tanggalMulai: contract.tanggal_mulai,
+      tanggalSelesai: contract.tanggal_selesai,
+      klausulKhusus: klausulFromDb(contract.klausul_khusus),
+      gaji: contract.gaji_kontrak == null ? null : Number(contract.gaji_kontrak),
+    },
     tanggalTtd,
   });
   const logo = logoFromDataUrl(await fetchLogoDataUrl((await getAppSettings()).logoUrl));

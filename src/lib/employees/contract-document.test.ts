@@ -95,3 +95,27 @@ describe("buildContractDoc", () => {
     expect(missingContractData(input)).toEqual([]);
   });
 });
+
+describe("klausul & gaji kontrak (0074)", () => {
+  it("inserts standard then contract clauses before Masa Berlaku and renumbers", () => {
+    const doc = buildContractDoc({
+      ...input,
+      klausulStandar: [{ judul: "Kerahasiaan", ayat: ["PIHAK KEDUA wajib menjaga kerahasiaan."] }],
+      contract: {
+        ...input.contract,
+        gaji: 3_500_000,
+        klausulKhusus: [{ judul: "Penempatan", ayat: ["Ditempatkan di SSFC.", "Dapat dipindahkan."] }],
+      },
+    });
+    expect(doc.pasal.map((p) => `${p.nomor} ${p.judul}`).slice(6)).toEqual([
+      "7 Penilaian, Evaluasi dan Mutasi",
+      "8 Kerahasiaan",
+      "9 Penempatan",
+      "10 Masa Berlaku Perjanjian",
+      "11 Penyelesaian Perselisihan",
+    ]);
+    expect(doc.pasal[7].bebas).toBe(true);
+    expect(doc.pasal[8].bebas).toBe(false);
+    expect(JSON.stringify(doc)).toContain("Rp 3.500.000 (Tiga Juta Lima Ratus Ribu Rupiah)");
+  });
+});

@@ -7,6 +7,8 @@ import {
   contractReminderStage,
   daysBetween,
   formatTanggal,
+  needsSignedScan,
+  SCAN_REMINDER_AFTER_DAYS,
   sortContracts,
   type Contract,
   type ReminderStage,
@@ -19,13 +21,16 @@ export type ContractReminderResult = { ok: true; due: number; created: number } 
  * gets a bell notification when an active employee's latest contract is 30
  * days from ending, 7 days from ending, and once it has ended without a newer
  * contract. Each stage is sent once per contract (kunci = contract:stage).
+ * Also once per contract: a running PKWT whose signed surat has not been
+ * uploaded a week after it started (kunci = contract:scan, 0072).
  * `db` must be the service-role client.
  */
 export async function sendContractReminders(db: SupabaseClient, now = new Date()): Promise<ContractReminderResult> {
   const today = toJakartaDateOnly(now);
   const [empRes, contractRes] = await Promise.all([
     db.from("employees").select("id, nama, slug, role").eq("status", "aktif"),
-    db.from("employee_contracts").select("id, employee_id, jenis, tanggal_mulai, tanggal_selesai, catatan"),
+    // "*": file_path exists only after 0072; without it every PKWT just looks unscanned.
+    db.from("employee_contracts").select("*"),
   ]);
   if (empRes.error || contractRes.error) {
     console.error("sendContractReminders: query failed", empRes.error ?? contractRes.error);
@@ -42,10 +47,12 @@ export async function sendContractReminders(db: SupabaseClient, now = new Date()
   }
 
   const due: { emp: (typeof employees)[number]; contract: Contract; stage: ReminderStage }[] = [];
+  const unscanned: { emp: (typeof employees)[number]; contract: Contract }[] = [];
   for (const emp of employees) {
     const current = sortContracts(byEmployee.get(emp.id) ?? [])[0] ?? null;
     const stage = contractReminderStage(current, today);
     if (current && stage) due.push({ emp, contract: current, stage });
+    if (current && "file_path" in current && needsSignedScan(current, today)) unscanned.push({ emp, contract: current });
   }
 
   const rows: NewNotification[] = [];
@@ -73,7 +80,22 @@ export async function sendContractReminders(db: SupabaseClient, now = new Date()
     }
   }
 
+  for (const { emp, contract } of unscanned) {
+    for (const r of hr) {
+      rows.push({
+        employee_id: r.id,
+        jenis: "kontrak",
+        kunci: `${contract.id}:scan`,
+        judul: `Surat kontrak ${emp.nama} belum diarsipkan`,
+        isi:
+          `Kontrak mulai ${formatTanggal(contract.tanggal_mulai)} sudah berjalan lebih dari ${SCAN_REMINDER_AFTER_DAYS} hari. ` +
+          "Unggah scan surat yang sudah bermeterai dan ditandatangani di tab Kontrak.",
+        link: paths.karyawan(emp.slug),
+      });
+    }
+  }
+
   const res = await createNotifications(db, rows);
   if (!res.ok) return { ok: false, error: "insert failed" };
-  return { ok: true, due: due.length, created: res.created };
+  return { ok: true, due: due.length + unscanned.length, created: res.created };
 }

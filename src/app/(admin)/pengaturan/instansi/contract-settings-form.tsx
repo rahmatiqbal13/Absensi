@@ -9,15 +9,20 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { DEFAULT_KETENTUAN_ISTIRAHAT, type ContractSettings } from "@/lib/employees/contract-document";
+import { KlausulEditor } from "@/components/klausul-editor";
+import type { Klausul } from "@/lib/employees/contract-clauses";
 
 type Result = { ok: true } | { ok: false; error: string };
 
 /** PIHAK PERTAMA + fixed lines of the generated surat perjanjian kerja. */
 export function ContractSettingsForm({
   defaults,
+  klausulStandar,
   save,
 }: {
   defaults: ContractSettings;
+  /** 0074; null before the migration (editor hidden). */
+  klausulStandar: Klausul[] | null;
   save: (fd: FormData) => Promise<Result>;
 }) {
   const [pending, startTransition] = useTransition();
@@ -84,6 +89,20 @@ export function ContractSettingsForm({
               className="min-h-20"
             />
           </Field>
+          {klausulStandar && (
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium">Klausul standar</legend>
+              <p className="text-sm text-muted-foreground">
+                Pasal tambahan yang ikut di semua surat perjanjian, mis. kerahasiaan. Klausul khusus per kontrak diatur
+                di tab Kontrak karyawan.
+              </p>
+              <KlausulEditor
+                name="kontrak_klausul_standar"
+                initial={klausulStandar}
+                emptyHint="Belum ada klausul standar. Surat memakai 9 pasal bawaan."
+              />
+            </fieldset>
+          )}
           <Button type="submit" disabled={pending}>
             Simpan
           </Button>

@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { CalendarCog } from "lucide-react";
+import { UserPen } from "lucide-react";
 import { toast } from "sonner";
-import { Field } from "@/components/field";
+import { PersonalDataFields } from "@/components/personal-data-fields";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -16,21 +16,20 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { JENIS_KELAMIN_LABEL, formatNomorPegawai, formatPendidikan, type PersonalData } from "@/lib/employees/personal-data";
 import { formatTanggal } from "@/lib/employees/contracts";
 
 type Result = { ok: true } | { ok: false; error: string };
 
-/** HR view of the data diri the employee filled in, plus the birth-date fix. */
+/** HR view of the data diri, with an edit dialog (new hires, corrections). */
 export function PersonalDataCard({
   data,
   nomorPegawai,
-  correctBirthDate,
+  save,
 }: {
   data: PersonalData;
   nomorPegawai: string | null;
-  correctBirthDate: (fd: FormData) => Promise<Result>;
+  save: (fd: FormData) => Promise<Result>;
 }) {
   const rows: [string, string][] = [
     ["Nomor pegawai", formatNomorPegawai(nomorPegawai) ?? "Belum ada (menunggu tanggal lahir)"],
@@ -48,9 +47,9 @@ export function PersonalDataCard({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-semibold">Data diri</h2>
-            <p className="text-sm text-muted-foreground">Diisi karyawan sendiri di menu Profil.</p>
+            <p className="text-sm text-muted-foreground">Diisi karyawan di menu Profil, atau oleh HR.</p>
           </div>
-          <BirthDateDialog current={data.tanggal_lahir} action={correctBirthDate} />
+          <EditDialog data={data} hasNomor={!!nomorPegawai} action={save} />
         </div>
         <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[12rem_1fr]">
           {rows.map(([k, v]) => (
@@ -65,7 +64,7 @@ export function PersonalDataCard({
   );
 }
 
-function BirthDateDialog({ current, action }: { current: string | null; action: (fd: FormData) => Promise<Result> }) {
+function EditDialog({ data, hasNomor, action }: { data: PersonalData; hasNomor: boolean; action: (fd: FormData) => Promise<Result> }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -73,31 +72,34 @@ function BirthDateDialog({ current, action }: { current: string | null; action: 
     <Dialog open={open} onOpenChange={(o) => (setOpen(o), setError(null))}>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm">
-          <CalendarCog className="size-4" aria-hidden="true" /> Koreksi tanggal lahir
+          <UserPen className="size-4" aria-hidden="true" /> Ubah data diri
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Koreksi tanggal lahir</DialogTitle>
+          <DialogTitle>Ubah data diri</DialogTitle>
           <DialogDescription>
-            Nomor pegawai dibuat ulang dari tanggal yang benar. Perubahan tercatat di audit log.
+            Untuk karyawan baru yang belum login, atau membetulkan data. Karyawan tetap bisa mengubahnya sendiri di
+            Profil. Perubahan tercatat di audit log.
           </DialogDescription>
         </DialogHeader>
         <form
           className="space-y-4"
           action={(fd) =>
             startTransition(async () => {
+              setError(null);
               const r = await action(fd);
               if (r.ok) {
-                toast.success("Tanggal lahir dan nomor pegawai diperbarui.");
+                toast.success("Data diri tersimpan.");
                 setOpen(false);
               } else setError(r.error);
             })
           }
         >
-          <Field id="tanggal_lahir_hr" label="Tanggal lahir" required>
-            <Input name="tanggal_lahir" type="date" defaultValue={current ?? ""} min="1930-01-01" required />
-          </Field>
+          <PersonalDataFields
+            saved={data}
+            tanggalHint={hasNomor ? "Mengubah tanggal lahir membuat ulang nomor pegawai." : undefined}
+          />
           {error && (
             <Alert variant="destructive">
               <AlertDescription>{error}</AlertDescription>

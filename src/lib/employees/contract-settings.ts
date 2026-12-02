@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ContractSettings } from "./contract-document";
+import { klausulFromDb, type Klausul } from "./contract-clauses";
 
 /** app_settings columns (0071) → ContractSettings. */
 export const CONTRACT_SETTINGS_COLUMNS = {
@@ -39,4 +40,14 @@ export async function loadContractSettings(db: SupabaseClient): Promise<Contract
   return Object.fromEntries(
     Object.entries(CONTRACT_SETTINGS_COLUMNS).map(([k, col]) => [k, row[col] ?? null]),
   ) as ContractSettings;
+}
+
+/** Pasal added to every surat (0074). Empty before the migration or on error. */
+export async function loadKlausulStandar(db: SupabaseClient): Promise<Klausul[]> {
+  const { data, error } = await db.from("app_settings").select("kontrak_klausul_standar").eq("id", 1).maybeSingle();
+  if (error) {
+    console.error("loadKlausulStandar: query failed", error);
+    return [];
+  }
+  return klausulFromDb((data as { kontrak_klausul_standar?: unknown } | null)?.kontrak_klausul_standar);
 }

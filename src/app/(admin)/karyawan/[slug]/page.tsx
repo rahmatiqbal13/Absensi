@@ -18,13 +18,24 @@ import { KaryawanTabs } from "./karyawan-tabs";
 import { updateEmployee, setEmployeeStatus, createPasswordResetLink } from "../actions";
 import { ResetPasswordLinkButton } from "./reset-password-link-button";
 import { ContractPanel } from "./contract-panel";
-import { addContract, correctBirthDate, deleteContract } from "./contract-actions";
+import {
+  addContract,
+  deleteContract,
+  finalizeSignedContractUpload,
+  prepareSignedContractUpload,
+  removeSignedContract,
+  setNomorSurat,
+  updateContractTerms,
+  updatePersonalDataByHr,
+} from "./contract-actions";
 import { PersonalDataCard } from "./personal-data-card";
 import { formatNomorPegawai, type PersonalData } from "@/lib/employees/personal-data";
 import { toJakartaDateOnly } from "@/lib/attendance/jakarta-date";
 import type { Contract } from "@/lib/employees/contracts";
 import { missingContractData } from "@/lib/employees/contract-document";
 import { loadContractDocBase } from "@/lib/employees/load-contract-doc";
+import { loadIdentityView } from "@/lib/employees/load-identity";
+import { IdentityCard } from "@/components/identity-card";
 
 export default async function KaryawanDetailPage({
   params,
@@ -79,7 +90,8 @@ export default async function KaryawanDetailPage({
       .limit(50),
     db
       .from("employee_contracts")
-      .select("id, jenis, tanggal_mulai, tanggal_selesai, catatan")
+      // "*": includes the 0072 paperwork columns once they exist.
+      .select("*")
       .eq("employee_id", id),
     // 0056 columns, own query so a pre-migration database just hides the card.
     db
@@ -88,7 +100,7 @@ export default async function KaryawanDetailPage({
       .eq("id", id)
       .maybeSingle(),
   ]);
-  const suratBase = await loadContractDocBase(db, id);
+  const [suratBase, identity] = await Promise.all([loadContractDocBase(db, id), loadIdentityView(db, id)]);
   // Pre-0049 the table doesn't exist: show an empty contract history.
   if (contractsError) console.error("KaryawanDetailPage: contracts lookup failed", contractsError);
   if (branchesError) console.error("KaryawanDetailPage: branches lookup failed", branchesError);
@@ -141,9 +153,10 @@ export default async function KaryawanDetailPage({
             <PersonalDataCard
               data={personal as PersonalData}
               nomorPegawai={(personal as { nomor_pegawai: string | null }).nomor_pegawai}
-              correctBirthDate={correctBirthDate.bind(null, emp.id)}
+              save={updatePersonalDataByHr.bind(null, emp.id)}
             />
           )}
+          {identity && <IdentityCard employeeId={emp.id} self={me.id === emp.id} view={identity} />}
           <EditEmployeeForm
             employeeId={emp.id}
             defaults={{
@@ -180,6 +193,13 @@ export default async function KaryawanDetailPage({
             deleteContract={deleteContract.bind(null, emp.id)}
             suratHref={suratBase ? `${paths.karyawan(found.slug)}/kontrak` : undefined}
             suratMissing={suratBase ? missingContractData(suratBase) : undefined}
+            archive={{
+              setNomorSurat: setNomorSurat.bind(null, emp.id),
+              prepareUpload: prepareSignedContractUpload.bind(null, emp.id),
+              finalizeUpload: finalizeSignedContractUpload.bind(null, emp.id),
+              removeScan: removeSignedContract.bind(null, emp.id),
+              updateTerms: updateContractTerms.bind(null, emp.id),
+            }}
           />
         }
         riwayatSlot={

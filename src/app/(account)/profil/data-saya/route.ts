@@ -16,7 +16,7 @@ export async function GET() {
   const own = (table: string, cols: string, order = "created_at") =>
     db.from(table).select(cols).eq("employee_id", me.id).order(order, { ascending: false });
 
-  const [profil, absensi, cuti, koreksi, persetujuan, kontrak, slip] = await Promise.all([
+  const [profil, absensi, cuti, koreksi, persetujuan, kontrak, slip, identitas] = await Promise.all([
     db
       .from("employees")
       .select("nama, email, no_telp, jabatan, status_kontrak, tanggal_mulai_kerja, role, status, branches(nama), departments(nama)")
@@ -36,6 +36,11 @@ export async function GET() {
       .select("gaji_pokok, gaji_akhir, hari_kerja_efektif, payroll_periods!inner(bulan, tahun, status)")
       .eq("employee_id", me.id)
       .eq("payroll_periods.status", "final"),
+    db
+      .from("employee_identity")
+      .select("nik, ktp_status, npwp, npwp_sama_nik, npwp_status, bank_nama, bank_no_rekening, bank_atas_nama, rekening_status, rekening_terverifikasi, ktp_file, npwp_file, rekening_file")
+      .eq("employee_id", me.id)
+      .maybeSingle(),
   ]);
 
   const rows = <T,>(r: { data: T[] | null; error: unknown }, what: string): T[] | string => {
@@ -63,6 +68,16 @@ export async function GET() {
     profil: profil.error ? "Gagal dimuat" : profil.data,
     persetujuan: rows(persetujuan as never, "consents"),
     kontrak: rows(kontrak as never, "contracts"),
+    identitas_dan_rekening: identitas.error
+      ? "Gagal dimuat"
+      : identitas.data
+        ? (({ ktp_file, npwp_file, rekening_file, ...v }) => ({
+            ...v,
+            foto_ktp: ktp_file ? "tersimpan" : "tidak ada",
+            foto_npwp: npwp_file ? "tersimpan" : "tidak ada",
+            foto_buku_tabungan: rekening_file ? "tersimpan" : "tidak ada",
+          }))(identitas.data as Record<string, unknown>)
+        : null,
     absensi: attendances,
     cuti: rows(cuti as never, "leave_requests"),
     koreksi_absensi: rows(koreksi as never, "corrections"),

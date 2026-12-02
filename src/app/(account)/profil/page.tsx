@@ -12,6 +12,10 @@ import { formatNomorPegawai, type PersonalData } from "@/lib/employees/personal-
 import { PrivacySection } from "./privacy-section";
 import { hasActiveConsent } from "@/lib/consent/consent";
 import { ChangePasswordForm } from "./change-password-form";
+import { MyContracts } from "./my-contracts";
+import { IdentityCard } from "@/components/identity-card";
+import { loadIdentityView } from "@/lib/employees/load-identity";
+import type { Contract } from "@/lib/employees/contracts";
 
 const ROLE_LABEL: Record<string, string> = {
   karyawan: "Karyawan", atasan: "Atasan", hr_admin: "HR Admin", super_admin: "Super Admin",
@@ -48,7 +52,7 @@ export default async function ProfilPage() {
     );
   }
 
-  const [photoUrl, consentActive, personalRes] = await Promise.all([
+  const [photoUrl, consentActive, personalRes, contractsRes, identity] = await Promise.all([
     signProfilePhotoUrl(db, row?.foto_profil_url ?? null),
     hasActiveConsent(db, me.id),
     // Own query: before migration 0056 these columns don't exist and the
@@ -58,6 +62,9 @@ export default async function ProfilPage() {
       .select("nomor_pegawai, tempat_lahir, tanggal_lahir, jenis_kelamin, agama, alamat_ktp, alamat_domisili, pendidikan_terakhir, jurusan, gelar_depan, gelar_belakang")
       .eq("id", me.id)
       .maybeSingle(),
+    // Own contracts only (RLS 0050); "*" picks up the 0072 paperwork columns.
+    db.from("employee_contracts").select("*").eq("employee_id", me.id),
+    loadIdentityView(db, me.id),
   ]);
   const personal = personalRes.error ? null : (personalRes.data as (PersonalData & { nomor_pegawai: string | null }) | null);
   const branchNama = (row?.branches as unknown as { nama: string } | null)?.nama ?? "-";
@@ -123,6 +130,10 @@ export default async function ProfilPage() {
       {personal && (
         <PersonalDataForm defaults={personal} nomorPegawai={personal.nomor_pegawai} save={updatePersonalData} />
       )}
+
+      {identity && <IdentityCard employeeId={me.id} self view={identity} />}
+
+      {!contractsRes.error && <MyContracts contracts={(contractsRes.data ?? []) as Contract[]} />}
 
       <ChangePasswordForm changePassword={changePassword} />
 

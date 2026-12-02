@@ -60,4 +60,17 @@ describe("sendContractReminders", () => {
     expect(await sendContractReminders(db, NOW)).toEqual({ ok: true, due: 0, created: 0 });
     expect(upsert).not.toHaveBeenCalled();
   });
+
+  it("asks HR for the signed scan of a running PKWT once 0072 columns exist", async () => {
+    const { db, upsert } = makeDb([
+      // Started 2026-01-01, no scan -> reminder.
+      { id: "ns", employee_id: "e1", jenis: "pkwt", tanggal_mulai: "2026-01-01", tanggal_selesai: "2027-06-30", catatan: null, file_path: null },
+      // Already scanned -> nothing.
+      { id: "ok", employee_id: "m1", jenis: "pkwt", tanggal_mulai: "2026-01-01", tanggal_selesai: "2027-06-30", catatan: null, file_path: "m1/ok-1.pdf" },
+    ]);
+    expect(await sendContractReminders(db, NOW)).toEqual({ ok: true, due: 1, created: 2 });
+    const [rows] = upsert.mock.calls[0] as unknown as [Record<string, string>[]];
+    expect(rows.map((r) => `${r.employee_id}|${r.kunci}`).sort()).toEqual(["hr1|ns:scan", "sa1|ns:scan"]);
+    expect(rows[0].judul).toBe("Surat kontrak Budi belum diarsipkan");
+  });
 });

@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { getAppSettings } from "@/lib/branding/get-app-settings";
 import { loadSchedules, pickSchedule } from "@/lib/schedule/resolve";
 import type { ContractDocInput } from "./contract-document";
-import { loadContractSettings } from "./contract-settings";
+import { loadContractSettings, loadKlausulStandar } from "./contract-settings";
 
 export type ContractDocBase = Omit<ContractDocInput, "contract" | "tanggalTtd">;
 
@@ -11,7 +11,7 @@ export type ContractDocBase = Omit<ContractDocInput, "contract" | "tanggalTtd">;
  * contract and signing date. Caller must already be HR (RLS also limits it).
  */
 export async function loadContractDocBase(db: SupabaseClient, employeeId: string): Promise<ContractDocBase | null> {
-  const [{ data: e, error }, settings, org] = await Promise.all([
+  const [{ data: e, error }, settings, org, klausulStandar] = await Promise.all([
     db
       .from("employees")
       .select(
@@ -21,6 +21,7 @@ export async function loadContractDocBase(db: SupabaseClient, employeeId: string
       .maybeSingle(),
     loadContractSettings(db),
     getAppSettings(),
+    loadKlausulStandar(db),
   ]);
   if (error) console.error("loadContractDocBase: employee lookup failed", error);
   if (!e) return null;
@@ -36,6 +37,7 @@ export async function loadContractDocBase(db: SupabaseClient, employeeId: string
   return {
     instansi: { nama: org.namaInstansi, alamat: org.alamat, telepon: org.telepon, email: org.email },
     settings,
+    klausulStandar,
     employee: {
       nama: e.nama,
       gelarDepan: e.gelar_depan,

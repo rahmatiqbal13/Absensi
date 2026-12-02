@@ -6,6 +6,7 @@
  */
 import { terbilang } from "@/lib/format/terbilang";
 import { JENIS_KELAMIN_LABEL, formatPendidikan, namaBergelar } from "@/lib/employees/personal-data";
+import type { Klausul } from "./contract-clauses";
 
 export type ContractSettings = {
   penandatanganNama: string | null;
@@ -37,7 +38,16 @@ export type ContractDocInput = {
     jenisKelamin: "L" | "P" | null;
     gajiPokok: number;
   };
-  contract: { tanggalMulai: string; tanggalSelesai: string };
+  contract: {
+    tanggalMulai: string;
+    tanggalSelesai: string;
+    /** 0074: extra pasal for this contract. */
+    klausulKhusus?: Klausul[];
+    /** 0074: salary agreed in this contract; null/absent = employee.gajiPokok. */
+    gaji?: number | null;
+  };
+  /** 0074: pasal added to every surat (Pengaturan › Instansi). */
+  klausulStandar?: Klausul[];
   /** The schedule that applies to the employee; null = none found. */
   schedule: { jamMasuk: string; jamPulang: string; hariKerja: number[] } | null;
   /** "YYYY-MM-DD" the agreement is signed. */
@@ -131,13 +141,14 @@ export function missingContractData(input: Pick<ContractDocInput, "settings" | "
   if (!e.pendidikan) missing.push("Pendidikan terakhir karyawan");
   if (!e.alamat) missing.push("Alamat KTP karyawan");
   if (!e.jenisKelamin) missing.push("Jenis kelamin karyawan");
-  if (!(e.gajiPokok > 0)) missing.push("Gaji pokok");
+  if (!(e.gajiPokok > 0)) missing.push("Gaji pokok (atau gaji kontrak)");
   if (!input.schedule) missing.push("Jadwal kerja (Pengaturan › Jadwal)");
   return missing;
 }
 
 export function buildContractDoc(input: ContractDocInput): ContractDoc {
   const { instansi, settings: s, employee: e, contract: c, schedule } = input;
+  const gaji = c.gaji && c.gaji > 0 ? c.gaji : e.gajiPokok;
   const U = or(s.singkatanInstansi, instansi.nama);
   const unit = or(s.unitKerja);
   const kota = or(s.kota);
@@ -156,7 +167,7 @@ export function buildContractDoc(input: ContractDocInput): ContractDoc {
     `PIHAK PERTAMA menetapkan hari kerja untuk PIHAK KEDUA, libur Nasional yang jatuh pada ${hariKerja} hari kerja dalam 1 (satu) minggu adalah hari kerja libur.`,
   ];
 
-  const pasal: Pasal[] = [
+  const base: Pasal[] = [
     {
       nomor: 1,
       judul: "Status dan Tugas",
@@ -193,7 +204,7 @@ export function buildContractDoc(input: ContractDocInput): ContractDoc {
       nomor: 5,
       judul: "Hak dan Kewajiban",
       ayat: [
-        `PIHAK PERTAMA memberikan imbalan berupa penghasilan gaji kepada PIHAK KEDUA menurut ketentuan ${U} dan berdasarkan kesepakatan PIHAK KEDUA sebesar ${e.gajiPokok > 0 ? rupiahTerbilang(e.gajiPokok) : `Rp ${BLANK}`}`,
+        `PIHAK PERTAMA memberikan imbalan berupa penghasilan gaji kepada PIHAK KEDUA menurut ketentuan ${U} dan berdasarkan kesepakatan PIHAK KEDUA sebesar ${gaji > 0 ? rupiahTerbilang(gaji) : `Rp ${BLANK}`}`,
         `PIHAK KEDUA berhak mendapatkan cuti, sesuai dengan ketentuan ${U}.`,
         `PIHAK KEDUA wajib mentaati segala ketentuan baik yang diatur dalam surat perjanjian ini maupun peraturan lain yang berlaku di ${U}.`,
         "PIHAK KEDUA bersedia untuk tidak melakukan hubungan kerja dengan pihak lain, selama perjanjian kerja ini berlangsung.",
@@ -249,6 +260,14 @@ export function buildContractDoc(input: ContractDocInput): ContractDoc {
       ],
     },
   ];
+
+  // Standard then contract-specific clauses go before "Masa Berlaku Perjanjian"
+  // (the two closing pasal stay last); then every pasal is renumbered.
+  const extra = [...(input.klausulStandar ?? []), ...(c.klausulKhusus ?? [])].map(
+    (k): Pasal => ({ nomor: 0, judul: k.judul, ayat: k.ayat, bebas: k.ayat.length === 1 }),
+  );
+  const at = base.findIndex((p) => p.judul === "Masa Berlaku Perjanjian");
+  const pasal = [...base.slice(0, at), ...extra, ...base.slice(at)].map((p, i) => ({ ...p, nomor: i + 1 }));
 
   const namaKedua = namaBergelar(e.nama, e.gelarDepan, e.gelarBelakang);
   const ttl = [e.tempatLahir?.trim(), e.tanggalLahir ? tanggalAngka(e.tanggalLahir) : null].filter(Boolean).join(", ");

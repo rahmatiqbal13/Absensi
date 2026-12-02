@@ -14,7 +14,46 @@ export type Contract = {
   tanggal_mulai: string;
   tanggal_selesai: string | null;
   catatan: string | null;
+  /** 0072: number given to the printed surat perjanjian. */
+  nomor_surat?: string | null;
+  /** 0072: signed scan (PDF) in the private contract-documents bucket. */
+  file_path?: string | null;
+  /** 0072: "YYYY-MM-DD" both parties signed. */
+  ditandatangani_pada?: string | null;
+  /** 0074: extra pasal for this contract (see contract-clauses.ts). */
+  klausul_khusus?: unknown;
+  /** 0074: salary agreed in this contract (numeric arrives as string or number). */
+  gaji_kontrak?: number | string | null;
 };
+
+/**
+ * Where the paperwork for a contract stands (0072), derived from its fields:
+ * a scan means signed; a nomor surat without a scan means printed and out for
+ * signature; neither means only recorded in the app.
+ */
+export type SuratStatus = "draft" | "menunggu_tanda_tangan" | "ditandatangani";
+
+export function suratStatus(c: Contract): SuratStatus {
+  if (c.file_path) return "ditandatangani";
+  if (c.nomor_surat?.trim()) return "menunggu_tanda_tangan";
+  return "draft";
+}
+
+export const SURAT_STATUS_LABEL: Record<SuratStatus, string> = {
+  draft: "Draft",
+  menunggu_tanda_tangan: "Menunggu tanda tangan",
+  ditandatangani: "Ditandatangani",
+};
+
+/** Remind HR to upload the signed scan once a PKWT has run this many days without one. */
+export const SCAN_REMINDER_AFTER_DAYS = 7;
+
+/** The current contract is a running PKWT, started ≥ 7 days ago, with no signed scan yet. */
+export function needsSignedScan(current: Contract | null, today: string): boolean {
+  if (!current || current.jenis !== "pkwt" || current.file_path) return false;
+  if (current.tanggal_selesai && current.tanggal_selesai < today) return false;
+  return daysBetween(current.tanggal_mulai, today) >= SCAN_REMINDER_AFTER_DAYS;
+}
 
 export const CONTRACT_LABEL: Record<ContractJenis, string> = {
   pkwt: "PKWT (kontrak)",

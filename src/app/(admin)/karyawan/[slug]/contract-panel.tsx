@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { FileDown, FilePlus2, FileSignature, Trash2, TriangleAlert } from "lucide-react";
+import { FileDown, FilePlus2, FileSignature, ListPlus, Trash2, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { Field } from "@/components/field";
 import { EmptyState } from "@/components/empty-state";
@@ -45,7 +45,22 @@ import {
   type ContractSummary,
 } from "@/lib/employees/contracts";
 
+import { ContractArchiveDialog, SuratStatusBadge } from "./contract-archive-dialog";
+import { KlausulEditor } from "@/components/klausul-editor";
+import { klausulFromDb } from "@/lib/employees/contract-clauses";
+import { formatRupiah } from "@/lib/format/rupiah";
+
 type Result = { ok: true } | { ok: false; error: string };
+type Prepared = { ok: true; path: string; token: string } | { ok: false; error: string };
+
+/** Paperwork actions, bound to the employee; each takes the contract id first. */
+export type ArchiveActions = {
+  setNomorSurat: (contractId: string, fd: FormData) => Promise<Result>;
+  prepareUpload: (contractId: string) => Promise<Prepared>;
+  finalizeUpload: (contractId: string, path: string, fd: FormData) => Promise<Result>;
+  removeScan: (contractId: string) => Promise<Result>;
+  updateTerms: (contractId: string, fd: FormData) => Promise<Result>;
+};
 
 export function ContractStateBadge({ summary }: { summary: ContractSummary }) {
   switch (summary.state) {
@@ -73,6 +88,7 @@ export function ContractPanel({
   deleteContract,
   suratHref,
   suratMissing,
+  archive,
 }: {
   contracts: Contract[];
   today: string;
@@ -81,6 +97,7 @@ export function ContractPanel({
   suratHref?: string;
   /** Data the surat needs but is missing (filled with dots). */
   suratMissing?: string[];
+  archive?: ArchiveActions;
   addContract: (fd: FormData) => Promise<Result>;
   deleteContract: (contractId: string) => Promise<Result>;
 }) {
@@ -122,6 +139,8 @@ export function ContractPanel({
             mode={canExtend ? "perpanjang" : "tambah"}
             defaultJenis={cur?.jenis ?? "pkwt"}
             defaultMulai={canExtend ? addDays(cur.tanggal_selesai!, 1) : tanggalMulaiKerja}
+            copyFrom={canExtend ? cur : null}
+            withTerms={!!archive}
             action={addContract}
           />
         </CardContent>
@@ -149,16 +168,32 @@ export function ContractPanel({
                     <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
                       {CONTRACT_LABEL[c.jenis]}
                       {i === 0 && <Badge variant="neutral">Terbaru</Badge>}
+                      {archive && <SuratStatusBadge contract={c} />}
                     </p>
+                    {c.nomor_surat && <p className="text-sm text-muted-foreground">No. {c.nomor_surat}</p>}
+                    <TermsSummary contract={c} />
                     <p className="text-sm text-muted-foreground">
                       {formatTanggal(c.tanggal_mulai)} – {c.tanggal_selesai ? formatTanggal(c.tanggal_selesai) : "tanpa batas waktu"}
                       {c.tanggal_selesai && ` · ${formatLamaKontrak(c)}`}
                     </p>
                     {c.catatan && <p className="text-sm text-muted-foreground italic">“{c.catatan}”</p>}
                   </div>
-                  <div className="flex items-center gap-1">
+                  <div className="flex flex-wrap items-center gap-1">
                     {suratHref && c.jenis === "pkwt" && c.tanggal_selesai && (
                       <SuratDialog href={`${suratHref}/${c.id}`} today={today} missing={suratMissing ?? []} />
+                    )}
+                    {archive && c.jenis === "pkwt" && !c.file_path && (
+                      <TermsDialog contract={c} action={(fd) => archive.updateTerms(c.id, fd)} />
+                    )}
+                    {archive && (
+                      <ContractArchiveDialog
+                        contract={c}
+                        today={today}
+                        setNomor={(fd) => archive.setNomorSurat(c.id, fd)}
+                        prepareUpload={() => archive.prepareUpload(c.id)}
+                        finalizeUpload={(path, fd) => archive.finalizeUpload(c.id, path, fd)}
+                        removeScan={() => archive.removeScan(c.id)}
+                      />
                     )}
                     <DeleteContractButton onConfirm={() => deleteContract(c.id)} />
                   </div>
@@ -218,15 +253,100 @@ function SuratDialog({ href, today, missing }: { href: string; today: string; mi
   );
 }
 
+const gajiOf = (c: Contract) => (c.gaji_kontrak == null ? null : Number(c.gaji_kontrak));
+
+/** "Gaji kontrak Rp … · 2 klausul khusus" under a contract row. */
+function TermsSummary({ contract }: { contract: Contract }) {
+  const n = klausulFromDb(contract.klausul_khusus).length;
+  const gaji = gajiOf(contract);
+  const parts = [gaji ? `Gaji kontrak ${formatRupiah(gaji)}` : null, n ? `${n} klausul khusus` : null].filter(Boolean);
+  return parts.length ? <p className="text-sm text-muted-foreground">{parts.join(" · ")}</p> : null;
+}
+
+function TermsFields({ from, copied }: { from: Contract | null; copied?: boolean }) {
+  const gaji = from ? gajiOf(from) : null;
+  return (
+    <div className="space-y-4 rounded-lg border border-border p-3">
+      <p className="text-sm font-medium">
+        Ketentuan khusus surat perjanjian
+        {copied && from && <span className="font-normal text-muted-foreground"> · disalin dari kontrak sebelumnya, ubah bila perlu</span>}
+      </p>
+      <Field id="gaji_kontrak" label="Gaji kontrak (opsional)" hint="Kosongkan untuk memakai gaji pokok karyawan. Hanya dipakai di surat; payroll tetap memakai gaji pokok.">
+        <Input name="gaji_kontrak" inputMode="numeric" defaultValue={gaji ? String(gaji) : ""} placeholder="3500000" />
+      </Field>
+      <KlausulEditor
+        name="klausul_khusus"
+        initial={from ? klausulFromDb(from.klausul_khusus) : []}
+        emptyHint="Belum ada klausul khusus. Pasal standar tetap dipakai."
+      />
+    </div>
+  );
+}
+
+/** Edit gaji kontrak / klausul khusus while the surat is not signed yet. */
+function TermsDialog({ contract, action }: { contract: Contract; action: (fd: FormData) => Promise<Result> }) {
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  return (
+    <Dialog open={open} onOpenChange={(o) => (setOpen(o), setError(null))}>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm">
+          <ListPlus className="size-4" aria-hidden="true" /> Ketentuan
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Ketentuan khusus kontrak</DialogTitle>
+          <DialogDescription>
+            Berlaku untuk surat perjanjian kontrak ini saja. Unduh ulang suratnya setelah disimpan. Klausul khusus
+            sebaiknya diperiksa bagian hukum/kepegawaian dulu.
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          className="space-y-4"
+          action={(fd) =>
+            startTransition(async () => {
+              setError(null);
+              const r = await action(fd);
+              if (r.ok) {
+                toast.success("Ketentuan kontrak tersimpan.");
+                setOpen(false);
+              } else setError(r.error);
+            })
+          }
+        >
+          <TermsFields from={contract} />
+          {error && (
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+          <DialogFooter>
+            <Button type="submit" disabled={pending}>
+              {pending ? "Menyimpan…" : "Simpan"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function ContractDialog({
   mode,
   defaultJenis,
   defaultMulai,
+  copyFrom,
+  withTerms,
   action,
 }: {
   mode: "tambah" | "perpanjang";
   defaultJenis: Contract["jenis"];
   defaultMulai: string;
+  /** Extending: the previous contract, whose gaji kontrak / klausul are prefilled. */
+  copyFrom: Contract | null;
+  withTerms: boolean;
   action: (fd: FormData) => Promise<Result>;
 }) {
   const [open, setOpen] = useState(false);
@@ -261,7 +381,7 @@ function ContractDialog({
           <FilePlus2 className="size-4" aria-hidden="true" /> {mode === "perpanjang" ? "Perpanjang kontrak" : "Tambah kontrak"}
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{mode === "perpanjang" ? "Perpanjang kontrak" : "Tambah kontrak"}</DialogTitle>
           <DialogDescription>
@@ -289,6 +409,7 @@ function ContractDialog({
           <Field id="catatan" label="Catatan" hint="Opsional, misalnya nomor SK atau kampus asal anak magang.">
             <Textarea name="catatan" maxLength={500} />
           </Field>
+          {withTerms && jenis === "pkwt" && <TermsFields from={copyFrom} copied />}
           {error && (
             <Alert variant="destructive">
               <AlertDescription>{error}</AlertDescription>

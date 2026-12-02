@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  needsSignedScan,
+  suratStatus,
   contractOn,
   describeContract,
   formatLama,
@@ -123,5 +125,23 @@ describe("contractOn", () => {
   it("describes it for the payslip", () => {
     const on = contractOn(history, "2026-11-30")!;
     expect(describeContract(on.contract, on.kontrakKe)).toEqual({ status: "PKWT ke-4", periode: "1 Januari 2026 – 31 Desember 2026" });
+  });
+});
+
+describe("suratStatus / needsSignedScan", () => {
+  const base = { id: "c1", jenis: "pkwt" as const, tanggal_mulai: "2026-01-01", tanggal_selesai: "2026-12-31", catatan: null };
+  it("derives the paperwork status", () => {
+    expect(suratStatus(base)).toBe("draft");
+    expect(suratStatus({ ...base, nomor_surat: " " })).toBe("draft");
+    expect(suratStatus({ ...base, nomor_surat: "B/1/2026" })).toBe("menunggu_tanda_tangan");
+    expect(suratStatus({ ...base, nomor_surat: null, file_path: "x.pdf" })).toBe("ditandatangani");
+  });
+  it("asks for the scan of a running PKWT after a week", () => {
+    expect(needsSignedScan(base, "2026-01-07")).toBe(false);
+    expect(needsSignedScan(base, "2026-01-08")).toBe(true);
+    expect(needsSignedScan({ ...base, file_path: "x.pdf" }, "2026-03-01")).toBe(false);
+    expect(needsSignedScan({ ...base, jenis: "magang" }, "2026-03-01")).toBe(false);
+    expect(needsSignedScan(base, "2027-01-01")).toBe(false);
+    expect(needsSignedScan(null, "2026-03-01")).toBe(false);
   });
 });

@@ -5,6 +5,7 @@ import { getCurrentEmployee } from "@/lib/auth/session";
 import { normalizeHex } from "@/lib/branding/accent";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { CONTRACT_SETTINGS_COLUMNS } from "@/lib/employees/contract-settings";
+import { parseKlausul } from "@/lib/employees/contract-clauses";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -156,11 +157,16 @@ export async function saveContractSettings(formData: FormData): Promise<Result> 
   const { db, denied } = await gate();
   if (denied) return denied;
 
-  const update: Record<string, string | null> = {};
+  const update: Record<string, unknown> = {};
   for (const [key, col] of Object.entries(CONTRACT_SETTINGS_COLUMNS) as [keyof typeof CONTRACT_SETTINGS_COLUMNS, string][]) {
     const v = String(formData.get(col) ?? "").trim();
     if (v.length > CONTRACT_MAX[key]) return { ok: false, error: "Salah satu isian terlalu panjang." };
     update[col] = v || null;
+  }
+  if (formData.has("kontrak_klausul_standar")) {
+    const k = parseKlausul(formData.get("kontrak_klausul_standar"));
+    if (!k.ok) return k;
+    update.kontrak_klausul_standar = k.value;
   }
   const { data, error } = await db.from("app_settings").update(update).eq("id", 1).select("id");
   if (error) {
