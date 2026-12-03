@@ -8,7 +8,7 @@ import { buildBridgeEnv } from "@/lib/mesin/bridge-env";
  * bridge token and the machine settings the current bridge reported. It holds
  * the token, so super admin only, never cached, and every download is logged.
  */
-export async function GET() {
+export async function GET(request: Request) {
   const db = await createServerSupabaseClient();
   const me = await getCurrentEmployee(db);
   if (!me || me.role !== "super_admin") return new Response("Hanya super admin.", { status: 403 });
@@ -39,7 +39,9 @@ export async function GET() {
   }
 
   const body = buildBridgeEnv({
-    appUrl: appUrl(),
+    // The address the super admin is actually on: appUrl() may still be an old
+    // *.vercel.app domain that redirects, and a redirect drops the bridge token.
+    appUrl: new URL(request.url).origin.startsWith("http") ? new URL(request.url).origin : appUrl(),
     token,
     port: status?.port ?? null,
     mesinId: status?.sn ?? null,

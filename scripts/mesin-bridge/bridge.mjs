@@ -104,6 +104,24 @@ function log(...a) {
   console.log(`[${t}]`, ...a);
 }
 
+/**
+ * fetch to the app, never following redirects: across hosts fetch drops the
+ * Authorization header, so a redirected APP_URL (e.g. an old *.vercel.app
+ * domain) looked like a rejected token. Say what to change instead.
+ */
+async function appFetch(url, init) {
+  const res = await fetch(url, { ...init, redirect: "manual" });
+  if (res.status >= 300 && res.status < 400) {
+    const to = res.headers.get("location") ?? "";
+    let origin = to;
+    try {
+      origin = new URL(to, url).origin;
+    } catch {}
+    throw new Error(`APP_URL ${cfg.appUrl} dialihkan ke ${origin || "alamat lain"}. Ubah APP_URL di bridge.env menjadi ${origin || "alamat aplikasi yang benar"}.`);
+  }
+  return res;
+}
+
 const appConfigured = () => /^https?:\/\//.test(cfg.appUrl) && cfg.token.length >= 24;
 
 // ---- antrian lokal (sumber kebenaran: memori, selalu disalin ke disk) -----
@@ -137,7 +155,7 @@ async function flush() {
   try {
     while (queue.length) {
       const batch = queue.slice(0, BATCH);
-      const res = await fetch(`${cfg.appUrl}/api/mesin/scans`, {
+      const res = await appFetch(`${cfg.appUrl}/api/mesin/scans`, {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${cfg.token}` },
         body: JSON.stringify({ sn: cfg.mesinId || cfg.sn || null, scans: batch }),
@@ -389,7 +407,7 @@ async function fetchCommand() {
   if (fetchingCmd || command || !appConfigured()) return;
   fetchingCmd = true;
   try {
-    const res = await fetch(`${cfg.appUrl}/api/mesin/perintah`, {
+    const res = await appFetch(`${cfg.appUrl}/api/mesin/perintah`, {
       headers: { authorization: `Bearer ${cfg.token}` },
       signal: AbortSignal.timeout(30_000),
     });
@@ -410,7 +428,7 @@ async function fetchCommand() {
 }
 
 async function postToApp(payload) {
-  const res = await fetch(`${cfg.appUrl}/api/mesin/perintah`, {
+  const res = await appFetch(`${cfg.appUrl}/api/mesin/perintah`, {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${cfg.token}` },
     body: JSON.stringify({ sn: cfg.mesinId || null, ...payload }),
