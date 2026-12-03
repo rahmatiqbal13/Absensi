@@ -9,12 +9,16 @@ export function buildBridgeEnv(v: {
 }): string {
   const clean = (s: string | null) => (s ?? "").replace(/[\r\n]/g, "").trim();
   const ip = clean(v.mesinIp);
+  // The bridge must call https: over http the host redirects and the token header is dropped.
+  let url = clean(v.appUrl).replace(/\/+$/, "");
+  if (!/^https?:\/\//i.test(url)) url = `https://${url}`;
+  if (!/^http:\/\/(localhost|127\.)/i.test(url)) url = url.replace(/^http:\/\//i, "https://");
   return [
     "# Konfigurasi jembatan mesin absensi tapabsen.",
     `# Diunduh dari aplikasi ${v.dibuat.toISOString()}. RAHASIA: berisi token jembatan.`,
     "# Jangan dibagikan; hapus dari folder Downloads setelah dipasang.",
     "MODE=push",
-    `APP_URL=${clean(v.appUrl)}`,
+    `APP_URL=${url}`,
     `MESIN_ABSENSI_TOKEN=${clean(v.token)}`,
     `PUSH_PORT=${v.port && v.port > 0 && v.port < 65536 ? v.port : 8014}`,
     `MESIN_ID=${clean(v.mesinId)}`,

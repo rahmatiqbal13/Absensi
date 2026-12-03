@@ -56,9 +56,23 @@ function loadEnvFile(path) {
 }
 loadEnvFile(join(HERE, "bridge.env"));
 
+/**
+ * "tapabsen.vercel.app" / "http://tapabsen.vercel.app" → "https://tapabsen.vercel.app".
+ * Over http the host redirects to https and fetch drops the Authorization
+ * header on that redirect, so every call failed with a misleading 401.
+ * Plain http stays only for local / LAN addresses (development).
+ */
+function normalizeAppUrl(raw) {
+  let u = raw.trim().replace(/^["']|["']$/g, "").replace(/\/+$/, "");
+  if (!u) return "";
+  if (!/^https?:\/\//i.test(u)) u = `https://${u}`;
+  const local = /^http:\/\/(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(u);
+  return local ? u : u.replace(/^http:\/\//i, "https://");
+}
+
 const cfg = {
   mode: (process.env.MODE ?? "push").toLowerCase(),
-  appUrl: (process.env.APP_URL ?? "").replace(/\/+$/, ""),
+  appUrl: normalizeAppUrl(process.env.APP_URL ?? ""),
   token: process.env.MESIN_ABSENSI_TOKEN ?? "",
   // push
   port: Number(process.env.PUSH_PORT ?? 8014),
@@ -130,7 +144,7 @@ async function flush() {
         signal: AbortSignal.timeout(120_000),
       });
       const body = await res.json().catch(() => ({}));
-      if (res.status === 401) throw new Error("Token ditolak server (cek MESIN_ABSENSI_TOKEN).");
+      if (res.status === 401) throw new Error(`Token ditolak server ${cfg.appUrl} (cek MESIN_ABSENSI_TOKEN sama dengan di server, dan APP_URL alamat aplikasi yang benar).`);
       if (!res.ok || !body.ok) throw new Error(`Server menjawab HTTP ${res.status}: ${body.error ?? ""}`);
       queue = queue.slice(batch.length); // scan baru ditambahkan di belakang, aman
       saveQueue();

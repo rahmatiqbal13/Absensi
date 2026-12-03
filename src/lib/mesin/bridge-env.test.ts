@@ -19,4 +19,14 @@ describe("buildBridgeEnv", () => {
     expect(lines).toContain("# MESIN_IP=10.0.0.5EVIL=1");
     expect(lines.some((l) => l.startsWith("EVIL="))).toBe(false);
   });
+
+  it("always gives the bridge an https APP_URL", () => {
+    const url = (appUrl: string) =>
+      buildBridgeEnv({ appUrl, token: "t".repeat(32), port: null, mesinId: null, mesinIp: null, dibuat: new Date() })
+        .split("\r\n")
+        .find((l) => l.startsWith("APP_URL="));
+    expect(url("tapabsen.vercel.app")).toBe("APP_URL=https://tapabsen.vercel.app");
+    expect(url("http://tapabsen.vercel.app/")).toBe("APP_URL=https://tapabsen.vercel.app");
+    expect(url("http://localhost:3000")).toBe("APP_URL=http://localhost:3000");
+  });
 });
