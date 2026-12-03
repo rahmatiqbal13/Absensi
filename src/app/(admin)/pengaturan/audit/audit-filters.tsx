@@ -43,6 +43,7 @@ const AKSI_OPTIONS = [
   { value: "contract_signed_removed", label: "Scan Kontrak Dihapus" },
   { value: "personal_data_updated_by_hr", label: "Data Diri Diubah HR" },
   { value: "identity_updated", label: "Identitas/Rekening Diubah" },
+  { value: "mesin_bridge_config_downloaded", label: "Konfigurasi Jembatan Diunduh" },
   { value: "mfa_verified", label: "Login Terverifikasi (Kode Email)" },
   { value: "mfa_failed", label: "Kode Login Salah Berulang" },
   { value: "mfa_enabled", label: "Verifikasi 2 Langkah Diaktifkan" },

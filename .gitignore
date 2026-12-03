@@ -87,3 +87,7 @@ slip-gaji-*.pdf
 # logs
 *.log
 logs/
+
+# Windows bridge build output / downloads (scripts/mesin-bridge/windows/build.mjs)
+scripts/mesin-bridge/windows/.cache/
+scripts/mesin-bridge/windows/dist/

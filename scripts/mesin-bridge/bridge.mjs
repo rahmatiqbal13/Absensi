@@ -36,7 +36,13 @@ import { readFileSync, writeFileSync, existsSync, renameSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const HERE = dirname(fileURLToPath(import.meta.url));
+// BRIDGE_DIR: set by the Windows app (windows/app.mjs), where this code runs
+// inside an .exe with no file path of its own; config, queue and log sit next
+// to the installed .exe.
+const HERE = process.env.BRIDGE_DIR || dirname(fileURLToPath(import.meta.url));
+// Bundled into the Windows app, this file is imported for its startBridge() and
+// must not start by itself (the app may only be installing).
+const EMBEDDED = process.env.BRIDGE_EMBEDDED === "1";
 
 // ---- konfigurasi ---------------------------------------------------------
 function loadEnvFile(path) {
@@ -622,26 +628,30 @@ async function pullEasylink(all) {
 }
 
 // ---- main ----------------------------------------------------------------
-if (args.has("--kirim")) {
-  if (!appConfigured()) {
-    console.error("Isi APP_URL dan MESIN_ABSENSI_TOKEN (min. 24 karakter) di bridge.env dulu.");
-    process.exit(2);
-  }
-  await flush();
-} else if (cfg.mode === "easylink") {
-  if (!cfg.sn || !appConfigured()) {
-    console.error("Mode easylink butuh APP_URL, MESIN_ABSENSI_TOKEN dan MESIN_SN di bridge.env.");
-    process.exit(2);
-  }
-  if (args.has("--semua") || args.has("--sekali")) {
-    await pullEasylink(args.has("--semua"));
-  } else {
-    log(`Jembatan EasyLink aktif: mesin ${cfg.sn} via ${cfg.sdkUrl} → ${cfg.appUrl}, tiap ${cfg.intervalDetik} detik.`);
-    for (;;) {
-      await pullEasylink(false);
-      await new Promise((r) => setTimeout(r, cfg.intervalDetik * 1000));
+export async function startBridge() {
+  if (args.has("--kirim")) {
+    if (!appConfigured()) {
+      console.error("Isi APP_URL dan MESIN_ABSENSI_TOKEN (min. 24 karakter) di bridge.env dulu.");
+      process.exit(2);
     }
+    await flush();
+  } else if (cfg.mode === "easylink") {
+    if (!cfg.sn || !appConfigured()) {
+      console.error("Mode easylink butuh APP_URL, MESIN_ABSENSI_TOKEN dan MESIN_SN di bridge.env.");
+      process.exit(2);
+    }
+    if (args.has("--semua") || args.has("--sekali")) {
+      await pullEasylink(args.has("--semua"));
+    } else {
+      log(`Jembatan EasyLink aktif: mesin ${cfg.sn} via ${cfg.sdkUrl} → ${cfg.appUrl}, tiap ${cfg.intervalDetik} detik.`);
+      for (;;) {
+        await pullEasylink(false);
+        await new Promise((r) => setTimeout(r, cfg.intervalDetik * 1000));
+      }
+    }
+  } else {
+    startPush();
   }
-} else {
-  startPush();
 }
+
+if (!EMBEDDED) await startBridge();

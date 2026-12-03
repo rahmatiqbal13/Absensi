@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ChevronLeft, Network, Unplug } from "lucide-react";
+import { ChevronLeft, Download, MonitorDown, Network, Unplug } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentEmployee } from "@/lib/auth/session";
 import { PageHeader } from "@/components/page-header";
@@ -129,6 +130,7 @@ export default async function MesinAbsensiPage() {
             mesin lalu mengirimnya ke sini. Panduan pemasangan ada di <span className="font-mono">scripts/mesin-bridge/README.md</span>.
           </p>
         </div>
+        <WindowsBridgeCard superAdmin={me.role === "super_admin"} tokenSet={tokenSet} />
       </section>
     </div>
   );
@@ -236,4 +238,40 @@ async function loadLogJob(db: Awaited<ReturnType<typeof createServerSupabaseClie
     sampai: times[times.length - 1] ?? null,
     kodeBalasan: failed?.kode_balasan ?? null,
   };
+}
+
+/** Moving the bridge to an always-on Windows PC with tapabsen-bridge.exe. */
+function WindowsBridgeCard({ superAdmin, tokenSet }: { superAdmin: boolean; tokenSet: boolean }) {
+  return (
+    <div className="space-y-3 rounded-xl border border-border bg-card p-4 text-sm">
+      <p className="flex items-center gap-2 font-semibold">
+        <MonitorDown className="size-4" aria-hidden="true" /> Pasang jembatan di PC Windows kantor
+      </p>
+      <ol className="list-decimal space-y-1 pl-5 text-muted-foreground">
+        <li>
+          Salin <span className="font-mono">tapabsen-bridge.exe</span> ke PC yang menyala 24 jam (dibuat sekali dengan{" "}
+          <span className="font-mono">npm run build:bridge-windows</span>).
+        </li>
+        <li>Di PC itu, buka halaman ini dan unduh konfigurasi di bawah (tersimpan di folder Downloads).</li>
+        <li>
+          Double-click <span className="font-mono">tapabsen-bridge.exe</span>, izinkan sebagai Administrator. Program memasang
+          dirinya sebagai layanan dan menampilkan Server IP untuk diisi di mesin.
+        </li>
+        <li>Setelah scan masuk lewat PC baru, matikan jembatan lama, lalu hapus bridge.env dari folder Downloads.</li>
+      </ol>
+      {superAdmin ? (
+        tokenSet ? (
+          <Button asChild variant="outline" size="sm">
+            <a href="/pengaturan/mesin-absensi/bridge-env" download>
+              <Download className="size-4" aria-hidden="true" /> Unduh konfigurasi (bridge.env)
+            </a>
+          </Button>
+        ) : (
+          <p className="text-warning-foreground">Atur MESIN_ABSENSI_TOKEN di server dulu.</p>
+        )
+      ) : (
+        <p className="text-muted-foreground">Konfigurasi berisi token rahasia, jadi hanya super admin yang dapat mengunduhnya.</p>
+      )}
+    </div>
+  );
 }

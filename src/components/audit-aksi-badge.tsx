@@ -33,6 +33,7 @@ const CONFIG: Record<string, { label: string; variant: BadgeVariant }> = {
   contract_signed_removed: { label: "Scan Kontrak Dihapus", variant: "danger" },
   personal_data_updated_by_hr: { label: "Data Diri Diubah HR", variant: "info" },
   identity_updated: { label: "Identitas/Rekening Diubah", variant: "info" },
+  mesin_bridge_config_downloaded: { label: "Konfigurasi Jembatan Diunduh", variant: "neutral" },
   mfa_verified: { label: "Login Terverifikasi (Kode Email)", variant: "neutral" },
   mfa_failed: { label: "Kode Login Salah Berulang", variant: "danger" },
   mfa_enabled: { label: "Verifikasi 2 Langkah Diaktifkan", variant: "success" },

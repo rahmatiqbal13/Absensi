@@ -11,7 +11,8 @@
     "test:integration": "vitest run -c vitest.integration.config.mts",
     "test:all": "npm run test && npm run test:integration",
     "test:watch": "vitest src/",
-    "seed": "tsx scripts/seed.ts"
+    "seed": "tsx scripts/seed.ts",
+    "build:bridge-windows": "node scripts/mesin-bridge/windows/build.mjs"
   },
   "dependencies": {
     "@react-pdf/renderer": "^4.8.1",

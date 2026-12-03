@@ -45,6 +45,28 @@ Cara tanpa jaringan tetap tersedia: **Pengaturan → Mesin absensi → Impor fil
    jalan sendiri setiap login dan hidup lagi bila berhenti. `bash pasang-macos.sh status`
    untuk melihat log, `bash pasang-macos.sh lepas` untuk mencopot.
 
+8. **PC Windows yang menyala 24 jam (disarankan)** — pakai aplikasi `tapabsen-bridge.exe`
+   (Node.js sudah di dalamnya; PC tidak perlu memasang apa pun):
+   1. **Buat exe sekali** (di Mac/Linux, dari root repo): `npm run build:bridge-windows`.
+      Mengunduh Node.js resmi (checksum diverifikasi) dan menghasilkan
+      `scripts/mesin-bridge/windows/dist/tapabsen-bridge.exe`. Exe ini tidak berisi rahasia,
+      boleh disalin lewat flashdisk / Google Drive.
+   2. **Konfigurasi** — di PC kantor buka aplikasi web › Pengaturan › Mesin absensi ›
+      **Unduh konfigurasi (bridge.env)** (super admin; berisi token, tercatat di audit log).
+   3. **Double-click** `tapabsen-bridge.exe` → izinkan Administrator. Program menyalin dirinya
+      dan `bridge.env` (dicari di samping exe atau di Downloads) ke
+      `C:\ProgramData\tapabsen-bridge`, memasang Scheduled Task (jalan sejak PC menyala tanpa
+      login, dicek tiap 5 menit), membuka firewall port 8014 untuk jaringan lokal, mencegah PC
+      tidur, lalu menampilkan **Server IP** untuk diisi di mesin.
+      Windows SmartScreen bisa bertanya karena exe tidak ditandatangani: *More info › Run anyway*.
+   4. Cek / lepas: jalankan dari Command Prompt `tapabsen-bridge.exe status` atau `... lepas`.
+      Log: `C:\ProgramData\tapabsen-bridge\mesin-bridge.log`.
+   5. IP PC harus tetap: kabel LAN + *DHCP reservation* untuk MAC PC (`ipconfig /all`).
+   6. Memperbarui: buat exe baru, double-click lagi (konfigurasi lama dipakai bila tidak ada
+      bridge.env baru).
+   Tanpa exe: pasang Node.js LTS lalu `powershell -ExecutionPolicy Bypass -File .\pasang-windows.ps1`
+   (Run as administrator) di folder ini — hasilnya setara.
+
 Bila `APP_URL` / token belum diisi, scan tetap diterima dan disimpan di `antrian.json`;
 jalankan `node bridge.mjs --kirim` setelah diisi untuk mengirim semuanya.
 

@@ -25,6 +25,7 @@ const KATEGORI_AKSI: Record<Exclude<AuditKategori, "lainnya">, string[]> = {
     "contract_signed_uploaded",
     "personal_data_updated_by_hr",
     "identity_updated",
+    "mesin_bridge_config_downloaded",
     "identity_file_uploaded",
     "payroll_paid",
     "payroll_paid_undone",
