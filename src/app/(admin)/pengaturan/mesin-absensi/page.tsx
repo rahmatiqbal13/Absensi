@@ -25,7 +25,7 @@ export default async function MesinAbsensiPage() {
   if (!me) redirect("/login");
   if (me.role !== "hr_admin" && me.role !== "super_admin") redirect("/dashboard");
 
-  const [empRes, lastLan, pendingLan, jobRes, usersRes, logRootRes, statusRes] = await Promise.all([
+  const [empRes, lastLan, pendingLan, jobRes, usersRes, logRootRes, statusRes, autoRes] = await Promise.all([
     db.from("employees").select("id, nama, pin_mesin").eq("status", "aktif").order("nama"),
     db.from("mesin_scans").select("created_at, sn").eq("sumber", "jaringan").order("created_at", { ascending: false }).limit(1),
     db.from("mesin_scans").select("pin").is("employee_id", null).limit(1000),
@@ -42,11 +42,22 @@ export default async function MesinAbsensiPage() {
       .select("id, status, kode_balasan, created_at, hasil")
       .eq("cmd_code", "GET_LOG_DATA")
       .is("induk_id", null)
+      // Manual pulls only: automatic ones (0077) have no requester.
+      .not("diminta_oleh", "is", null)
       .order("created_at", { ascending: false })
       .limit(1),
     // Bridge heartbeat (0066); missing table = unknown, as with an older bridge.
     db.from("mesin_bridge_status").select("bridge_at, mesin_at, bridge_ip, port, mesin_ip").eq("id", "utama").maybeSingle(),
+    db
+      .from("mesin_commands")
+      .select("status, created_at, selesai_at")
+      .eq("cmd_code", "GET_LOG_DATA")
+      .is("diminta_oleh", null)
+      .is("induk_id", null)
+      .order("created_at", { ascending: false })
+      .limit(1),
   ]);
+  const lastAuto = (autoRes.data?.[0] ?? null) as { status: string; created_at: string; selesai_at: string | null } | null;
   const health = bridgeHealth(statusRes.error ? null : ((statusRes.data ?? null) as BridgeStatusRow | null));
   const logJob = await loadLogJob(db, (logRootRes.data?.[0] ?? null) as LogRow | null);
   const todayWib = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
@@ -118,6 +129,15 @@ export default async function MesinAbsensiPage() {
             )}
           </p>
           <BridgeLine health={health} />
+          <p className="text-muted-foreground">
+            Tarik otomatis: tiap jam (menit ke-15) aplikasi meminta absen kemarin dan hari ini dari mesin, sebagai cadangan bila ada
+            scan yang terlewat.{" "}
+            {lastAuto
+              ? `Terakhir ${waktuFmt.format(new Date(lastAuto.selesai_at ?? lastAuto.created_at))} (${
+                  lastAuto.status === "selesai" ? "berhasil" : lastAuto.status === "gagal" ? "gagal" : "diproses"
+                }).`
+              : "Belum pernah berjalan."}
+          </p>
           {orphanPins.length > 0 && (
             <p className="text-warning-foreground">
               Ada scan tersimpan dari PIN yang belum dipasangkan: <span className="font-mono">{orphanPins.join(", ")}</span>. Isi PIN-nya
