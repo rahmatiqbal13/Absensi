@@ -195,14 +195,15 @@ describe("buildEmployeeDaily single clock event", () => {
 
   it("flags masuk-only on a past day: still hadir, work time 0, labelled in exports", () => {
     const [mon] = build("2026-08-05");
-    expect(mon).toMatchObject({ kind: "hadir", status: "tepat_waktu", absenSekali: "masuk", durasiMenit: 0 });
+    expect(mon).toMatchObject({ kind: "hadir", status: "tidak_lengkap", absenSekali: "masuk", durasiMenit: 0 });
     expect(durasiDetik(mon)).toBe(0);
     expect(employeeDailyToCsv([mon])).toContain("Hanya absen masuk");
+    expect(employeeDailyToCsv([mon])).toContain("Tidak lengkap");
   });
 
   it("reads a lone time in the clock-out window as pulang-only", () => {
     const [, tue] = build("2026-08-05");
-    expect(tue).toMatchObject({ absenSekali: "pulang", jamMasuk: null, status: "tepat_waktu", menitTerlambat: 0, durasiMenit: 0 });
+    expect(tue).toMatchObject({ absenSekali: "pulang", jamMasuk: null, status: "tidak_lengkap", menitTerlambat: 0, durasiMenit: 0 });
     expect(formatJamWib(tue.jamPulang)).toBe("17:05:00");
   });
 
@@ -214,5 +215,7 @@ describe("buildEmployeeDaily single clock event", () => {
 
   it("counts them in the summary", () => {
     expect(summarizeDaily(build("2026-08-05"))).toMatchObject({ hadir: 3, absenSekali: 2, menitKerja: 0 });
+    // An incomplete day is not "tepat waktu".
+    expect(summarizeDaily(build("2026-08-05")).tepatWaktu).toBe(1);
   });
 });

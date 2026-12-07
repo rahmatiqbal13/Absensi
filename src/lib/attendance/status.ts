@@ -5,6 +5,13 @@ export type AttendanceStatus =
   | "alpa"
   | "di_luar_lokasi";
 
+/**
+ * What a day shows in history / reports. Adds "tidak_lengkap" (only a clock-in
+ * on a past day, or only a clock-out), which is derived for display and never
+ * stored: the attendance row keeps its own AttendanceStatus.
+ */
+export type DisplayStatus = AttendanceStatus | "tidak_lengkap";
+
 // This module assumes all work schedules (jam_masuk / jam_pulang) are
 // expressed in Asia/Jakarta wall-clock time (the app has no per-branch
 // timezone column; a single-timezone assumption is correct for this

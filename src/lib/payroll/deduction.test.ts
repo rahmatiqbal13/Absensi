@@ -147,3 +147,23 @@ describe("dayDeduction", () => {
     expect(r.potongan).toBe(0);
   });
 });
+
+describe("dayDeduction: only a clock-out (single machine scan stored as jam_masuk)", () => {
+  const base = { tanggal: "2026-08-14", schedule: SCHEDULE, dailyWage: WAGE, leave: { covered: false } };
+  const wib = (hhmm: string) => `2026-08-14T${hhmm}:00+07:00`;
+
+  it("after jam pulang: no lateness, no deduction, noted", () => {
+    const r = dayDeduction({ ...base, attendanceRow: { status: "terlambat", jam_masuk: wib("17:53"), jam_pulang: null } });
+    expect(r).toMatchObject({ jenis: "kerja", menit_terlambat: 0, menit_pulang_cepat: 0, potongan: 0, catatan: "masuk tidak tercatat" });
+  });
+
+  it("inside the clock-out window but early: early leave still deducted", () => {
+    const r = dayDeduction({ ...base, attendanceRow: { status: "terlambat", jam_masuk: wib("16:30"), jam_pulang: null } });
+    expect(r).toMatchObject({ menit_terlambat: 0, menit_pulang_cepat: 30, potongan: 30_000 });
+  });
+
+  it("a real morning clock-in without clock-out is unchanged", () => {
+    const r = dayDeduction({ ...base, attendanceRow: { status: "terlambat", jam_masuk: wib("09:25"), jam_pulang: null } });
+    expect(r).toMatchObject({ menit_terlambat: 10, potongan: 10_000, catatan: "pulang tidak tercatat" });
+  });
+});

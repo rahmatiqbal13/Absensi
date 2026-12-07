@@ -18,7 +18,7 @@ import {
   ABSEN_SEKALI_LABEL,
   type DailyRow,
 } from "@/lib/laporan/employee-daily";
-import type { AttendanceStatus } from "@/lib/attendance/status";
+import type { DisplayStatus } from "@/lib/attendance/status";
 import { PageHeader } from "@/components/page-header";
 import { ResponsiveTable } from "@/components/responsive-table";
 import { AttendanceStatusBadge } from "@/components/attendance-status-badge";
@@ -43,7 +43,7 @@ const HR_CORRECTION_COPY = {
 };
 
 const HARI = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
-const ATT_STATUSES = new Set(["tepat_waktu", "terlambat", "pulang_cepat", "di_luar_lokasi", "alpa"]);
+const ATT_STATUSES = new Set(["tepat_waktu", "terlambat", "pulang_cepat", "di_luar_lokasi", "alpa", "tidak_lengkap"]);
 
 function tanggalLabel(d: string): string {
   const dt = new Date(`${d}T00:00:00Z`);
@@ -53,7 +53,7 @@ function tanggalLabel(d: string): string {
 
 function StatusBadge({ r }: { r: DailyRow }) {
   if ((r.kind === "hadir" || r.kind === "alpa") && r.status && ATT_STATUSES.has(r.status)) {
-    return <AttendanceStatusBadge status={r.status as AttendanceStatus} />;
+    return <AttendanceStatusBadge status={r.status as DisplayStatus} />;
   }
   return <Badge variant={r.kind === "cuti" ? "leave" : "neutral"}>{dailyStatusLabel(r)}</Badge>;
 }

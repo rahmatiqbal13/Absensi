@@ -4,7 +4,7 @@ import { approvedOvertimeMinutes, restDayOvertimeMinutes, type ApprovedOvertime 
 import type { Roster } from "@/lib/schedule/roster";
 import { leaveJenisLabel } from "@/lib/leave/labels";
 import { toJakartaDateOnly } from "@/lib/attendance/jakarta-date";
-import { PULANG_WINDOW_MIN } from "@/lib/mesin/merge-day";
+import { loneClockOutIso } from "@/lib/attendance/single-clock";
 import { LOCATION_FLAG_LABELS, isLocationFlag, type LocationFlag } from "@/lib/attendance/location-flags";
 
 /**
@@ -177,8 +177,7 @@ export function buildEmployeeDaily(input: {
       const scheduled = isWorkday && !holiday;
       // A lone time inside the clock-out window is a clock-out the machine
       // import stored as jam masuk (it always takes the earliest scan).
-      const loneIsPulang =
-        att.jam_masuk != null && !att.jam_pulang && masuk != null && endMin != null && masuk >= endMin - PULANG_WINDOW_MIN;
+      const loneIsPulang = att.jam_masuk != null && loneClockOutIso(att, day?.jamPulang) != null;
       const absenSekali: DailyRow["absenSekali"] =
         loneIsPulang || (!att.jam_masuk && att.jam_pulang)
           ? "pulang"
@@ -191,7 +190,9 @@ export function buildEmployeeDaily(input: {
       const metodePulangRaw = loneIsPulang ? att.metode_masuk : att.metode_pulang;
       const masukMin = loneIsPulang ? null : masuk;
       const pulangMin = loneIsPulang ? masuk : pulang;
-      const status = loneIsPulang ? (endMin != null && pulangMin! < endMin ? "pulang_cepat" : "tepat_waktu") : att.status;
+      // One clock event is not a complete day, whatever its time: "tidak_lengkap"
+      // (display only). Minutes late / early still show in their own columns.
+      const status = absenSekali ? "tidak_lengkap" : att.status;
       const dayOff = holiday ? `Libur: ${holiday}` : !isWorkday ? (onRoster ? "Libur (roster)" : "Di luar hari kerja") : null;
       rows.push({
         ...base,
@@ -326,6 +327,7 @@ const STATUS_LABEL: Record<string, string> = {
   pulang_cepat: "Pulang cepat",
   di_luar_lokasi: "Di luar lokasi",
   alpa: "Alpa",
+  tidak_lengkap: "Tidak lengkap",
 };
 
 export function dailyStatusLabel(r: DailyRow): string {

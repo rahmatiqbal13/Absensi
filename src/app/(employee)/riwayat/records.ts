@@ -1,5 +1,5 @@
 import type { DailyRow } from "@/lib/laporan/employee-daily";
-import type { AttendanceStatus } from "@/lib/attendance/status";
+import type { DisplayStatus } from "@/lib/attendance/status";
 import type { AttendanceRecord } from "./history-list";
 
 const SHOWN = new Set<DailyRow["kind"]>(["hadir", "alpa", "cuti", "libur"]);
@@ -22,7 +22,7 @@ export function toRiwayatRecords(rows: readonly DailyRow[], today: string): Atte
       kind: (r.kind === "bukan_hari_kerja" ? "libur" : r.kind) as AttendanceRecord["kind"],
       jamMasuk: r.jamMasuk,
       jamPulang: r.jamPulang,
-      status: (r.status ?? "alpa") as AttendanceStatus,
+      status: (r.status ?? "alpa") as DisplayStatus,
       catatan: r.catatan,
       keterangan: r.kind === "libur" ? `Libur: ${r.keterangan}` : r.keterangan,
       menitLembur: r.menitLembur,

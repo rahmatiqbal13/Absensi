@@ -3,7 +3,7 @@ import { AttendanceStatusBadge } from "@/components/attendance-status-badge";
 import { EmptyState } from "@/components/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import type { AttendanceStatus } from "@/lib/attendance/status";
+import type { DisplayStatus } from "@/lib/attendance/status";
 import { ABSEN_SEKALI_LABEL, type DailyRow } from "@/lib/laporan/employee-daily";
 
 export type AttendanceRecord = {
@@ -16,7 +16,7 @@ export type AttendanceRecord = {
   kind?: "hadir" | "alpa" | "cuti" | "libur";
   jamMasuk: string | null;
   jamPulang: string | null;
-  status: AttendanceStatus;
+  status: DisplayStatus;
   catatan: string | null;
   /** Leave type or holiday name for cuti / libur days. */
   keterangan?: string | null;

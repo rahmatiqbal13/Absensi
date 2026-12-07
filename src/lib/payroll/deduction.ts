@@ -1,5 +1,6 @@
 import { round2 } from "./round";
 import { jakartaMinutesOfDay, scheduleMinutes } from "./minutes";
+import { loneClockOutIso } from "@/lib/attendance/single-clock";
 
 export type AttendanceRowLite = {
   status: string;
@@ -18,6 +19,7 @@ export type ScheduleLite = {
 };
 
 export const ALPA_NOT_DEDUCTED_NOTE = "alpa tidak dipotong";
+export const MASUK_TIDAK_TERCATAT_NOTE = "masuk tidak tercatat";
 
 export type RincianHarianEntry = {
   tanggal: string;
@@ -85,17 +87,25 @@ export function dayDeduction(params: {
   const lateThreshold = scheduleMinutes(schedule.jamMasuk) + schedule.toleransiMenit;
   const endScheduled = scheduleMinutes(schedule.jamPulang);
 
+  // Only a clock-out (often a single machine scan stored as jam_masuk): no
+  // lateness for the missing clock-in; early leave is measured from that time.
+  const loneOut = loneClockOutIso(attendanceRow, schedule.jamPulang);
+  const jamMasuk = loneOut ? null : attendanceRow.jam_masuk;
+  const jamPulang = loneOut ?? attendanceRow.jam_pulang;
+
   let potonganMasuk = 0;
-  if (attendanceRow.jam_masuk) {
-    entry.menit_terlambat = Math.max(0, jakartaMinutesOfDay(attendanceRow.jam_masuk) - lateThreshold);
+  if (!jamMasuk) {
+    entry.catatan = MASUK_TIDAK_TERCATAT_NOTE;
+  } else {
+    entry.menit_terlambat = Math.max(0, jakartaMinutesOfDay(jamMasuk) - lateThreshold);
     potonganMasuk = workMinutes > 0 ? (dailyWage * entry.menit_terlambat) / workMinutes : 0;
   }
 
   let potonganPulang = 0;
-  if (attendanceRow.jam_pulang === null) {
+  if (jamPulang === null) {
     entry.catatan = "pulang tidak tercatat";
   } else {
-    entry.menit_pulang_cepat = Math.max(0, endScheduled - jakartaMinutesOfDay(attendanceRow.jam_pulang));
+    entry.menit_pulang_cepat = Math.max(0, endScheduled - jakartaMinutesOfDay(jamPulang));
     potonganPulang = workMinutes > 0 ? (dailyWage * entry.menit_pulang_cepat) / workMinutes : 0;
   }
 

@@ -125,3 +125,23 @@ describe("computeAttendanceRecap", () => {
     expect(recap).toMatchObject({ menitLembur: 8 * 60, hariKerjaEfektif: 0, hadir: 0, alpa: 0 });
   });
 });
+
+describe("computeAttendanceRecap: only a clock-out", () => {
+  it("counts a lone evening machine scan as present (lain), never as hours late", () => {
+    const rows = [
+      // 17:53 WIB, stored as jam_masuk by the machine import, status computed as terlambat.
+      { employee_id: "e1", tanggal: "2026-08-03", status: "terlambat", jam_masuk: "2026-08-03T10:53:00Z", jam_pulang: null },
+      // A genuinely late morning clock-in stays terlambat.
+      { employee_id: "e1", tanggal: "2026-08-04", status: "terlambat", jam_masuk: "2026-08-04T02:25:00Z", jam_pulang: null },
+    ];
+    const [recap] = computeAttendanceRecap({
+      from: "2026-08-03", to: "2026-08-04",
+      employees: [{ id: "e1", nama: "Budi", tanggalMulaiKerja: "2026-01-01" }],
+      schedule: SCHEDULE,
+      holidayDates: [],
+      attendancesByEmployee: attMap(rows),
+      approvedLeavesByEmployee: new Map(),
+    });
+    expect(recap).toMatchObject({ lain: 1, terlambat: 1, totalMenitTerlambat: 10 });
+  });
+});

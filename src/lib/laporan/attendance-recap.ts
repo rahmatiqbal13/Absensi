@@ -2,6 +2,7 @@
 import { jakartaMinutesOfDay, scheduleMinutes } from "@/lib/payroll/minutes";
 import { approvedOvertimeMinutes, restDayOvertimeMinutes, type ApprovedOvertime } from "@/lib/payroll/overtime";
 import type { Roster } from "@/lib/schedule/roster";
+import { loneClockOutIso } from "@/lib/attendance/single-clock";
 
 export type RecapEmployee = { id: string; nama: string; slug?: string; tanggalMulaiKerja: string | null };
 export type RecapAttendanceRow = { tanggal: string; status: string; jam_masuk: string | null; jam_pulang?: string | null };
@@ -112,6 +113,12 @@ export function computeAttendanceRecap(input: {
           dayJamPulang,
           input.approvedOvertime?.get(`${emp.id}|${tanggal}`),
         );
+      }
+      // Only a clock-out (often one machine scan stored as jam_masuk): present
+      // but incomplete. Counted under "lain", never as hours of lateness.
+      if (att.status !== "alpa" && att.status !== "di_luar_lokasi" && loneClockOutIso(att, dayJamPulang)) {
+        row.lain += 1;
+        continue;
       }
       switch (att.status) {
         case "tepat_waktu":

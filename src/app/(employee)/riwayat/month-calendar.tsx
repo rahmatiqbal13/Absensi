@@ -14,6 +14,7 @@ const LEGEND = {
   terlambat: { label: "Terlambat", glyph: "T", cell: "bg-warning-solid text-highlight-foreground" },
   pulang_cepat: { label: "Pulang cepat", glyph: "P", cell: "bg-early-solid text-highlight-foreground" },
   di_luar_lokasi: { label: "Di luar lokasi", glyph: "L", cell: "bg-info-solid text-highlight-foreground" },
+  tidak_lengkap: { label: "Tidak lengkap", glyph: "!", cell: "bg-danger text-danger-foreground ring-2 ring-inset ring-danger-solid" },
   alpa: { label: "Tidak absen", glyph: "A", cell: "bg-danger-solid text-primary-foreground" },
   cuti: { label: "Cuti", glyph: "C", cell: "bg-leave-solid text-primary-foreground" },
 } as const;
