@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import {
+  advanceCursor,
   mergeMessages,
+  pollAfter,
   pushRecipients,
   senderLabel,
   sortConversations,
@@ -50,6 +52,21 @@ describe("mergeMessages", () => {
     const current = [msg("1", "2026-12-08T01:00:00Z"), msg("2", "2026-12-08T02:00:00Z")];
     const incoming = [msg("3", "2026-12-08T03:00:00Z"), msg("2", "2026-12-08T02:00:00Z"), msg("0", "2026-12-08T00:00:00Z")];
     expect(mergeMessages(current, incoming).map((m) => m.id)).toEqual(["0", "1", "2", "3"]);
+  });
+});
+
+describe("advanceCursor", () => {
+  it("moves only forward, to the newest message the server returned", () => {
+    expect(advanceCursor(undefined, [])).toBeUndefined();
+    expect(advanceCursor(undefined, [msg("1", "2026-12-08T01:00:00Z"), msg("2", "2026-12-08T02:00:00Z")])).toBe("2026-12-08T02:00:00Z");
+    expect(advanceCursor("2026-12-08T03:00:00Z", [msg("1", "2026-12-08T01:00:00Z")])).toBe("2026-12-08T03:00:00Z");
+  });
+});
+
+describe("pollAfter", () => {
+  it("asks from 30 s before the cursor so late commits are not skipped", () => {
+    expect(pollAfter("2026-12-08T01:00:30.000Z")).toBe("2026-12-08T01:00:00.000Z");
+    expect(pollAfter(undefined)).toBeUndefined();
   });
 });
 

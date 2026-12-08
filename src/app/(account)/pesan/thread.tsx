@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { listMessages, markRead, sendMessage } from "@/lib/chat/actions";
-import { MAX_BODY, mergeMessages, senderLabel, type ChatMessage } from "@/lib/chat/chat";
+import { advanceCursor, MAX_BODY, mergeMessages, pollAfter, senderLabel, type ChatMessage } from "@/lib/chat/chat";
 import { usePoll } from "@/lib/chat/use-poll";
 
 const WAKTU = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" });
@@ -34,7 +34,8 @@ export function Thread({
   const [sending, setSending] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
-  const lastAt = messages.at(-1)?.createdAt;
+  // Advanced only by what polls return — see advanceCursor.
+  const cursor = useRef(advanceCursor(undefined, initial));
 
   useEffect(() => {
     void markRead(conversationId);
@@ -47,11 +48,18 @@ export function Thread({
   }, [messages]);
 
   const poll = useCallback(async () => {
-    const r = await listMessages(conversationId, lastAt ? { after: lastAt } : {});
-    if (!r.ok || r.items.length === 0) return;
-    setMessages((cur) => mergeMessages(cur, r.items));
-    if (r.items.some((m) => m.senderId !== myId)) void markRead(conversationId);
-  }, [conversationId, lastAt, myId]);
+    // A full page (500) means more are waiting: keep paging forward.
+    for (let page = 0; page < 10; page++) {
+      const after = pollAfter(cursor.current);
+      const r = await listMessages(conversationId, after ? { after } : {});
+      if (!r.ok || r.items.length === 0) return;
+      const fresh = r.items.filter((m) => !cursor.current || Date.parse(m.createdAt) > Date.parse(cursor.current));
+      cursor.current = advanceCursor(cursor.current, r.items);
+      setMessages((cur) => mergeMessages(cur, r.items));
+      if (fresh.some((m) => m.senderId !== myId)) void markRead(conversationId);
+      if (r.items.length < 500) return;
+    }
+  }, [conversationId, myId]);
   usePoll(poll, 10_000);
 
   const loadOlder = async () => {

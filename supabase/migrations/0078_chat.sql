@@ -30,7 +30,8 @@ create table public.messages (
   conversation_id uuid not null references public.conversations(id) on delete cascade,
   sender_id uuid not null references public.employees(id) on delete cascade,
   sent_as_hr boolean not null default false,
-  body text not null check (char_length(btrim(body)) between 1 and 2000),
+  -- \S: at least one non-whitespace char (btrim alone keeps newlines/tabs).
+  body text not null check (body ~ '\S' and char_length(body) <= 2000),
   created_at timestamptz not null default clock_timestamp()
 );
 create index messages_conversation_created_idx on public.messages (conversation_id, created_at desc);
@@ -96,7 +97,9 @@ create policy conversation_reads_update on public.conversation_reads for update
   using (employee_id = auth.uid()) with check (employee_id = auth.uid() and can_access_conversation(conversation_id));
 
 -- ---------------------------------------------------------------------------
--- Triggers: sent_as_hr is derived, never trusted; last_message_at follows inserts.
+-- Triggers: id, created_at and sent_as_hr are set here, never trusted from the
+-- client (a forged created_at would pin a thread / break pollers' cursors);
+-- last_message_at follows inserts.
 -- ---------------------------------------------------------------------------
 create or replace function public.messages_set_sent_as_hr()
 returns trigger language plpgsql security definer set search_path = public as $$
@@ -105,7 +108,9 @@ begin
     into new.sent_as_hr
     from conversations c where c.id = new.conversation_id;
   new.sent_as_hr := coalesce(new.sent_as_hr, false);
-  new.body := btrim(new.body);
+  new.body := btrim(new.body, E' \t\r\n');
+  new.id := gen_random_uuid();
+  new.created_at := clock_timestamp();
   return new;
 end;
 $$;
@@ -205,6 +210,9 @@ create or replace function public.chat_messages(
 ) returns table (
   id uuid, conversation_id uuid, sender_id uuid, sender_nama text, sent_as_hr boolean, body text, created_at timestamptz
 ) language sql security definer set search_path = public stable as $$
+  -- With p_after (polling): the OLDEST 500 newer than the cursor, so a long
+  -- gap is filled from its start and the client pages forward. Otherwise: the
+  -- newest p_limit (before p_before), returned oldest-first.
   select * from (
     select m.id, m.conversation_id, m.sender_id, e.nama, m.sent_as_hr, m.body, m.created_at
     from messages m join employees e on e.id = m.sender_id
@@ -212,7 +220,8 @@ create or replace function public.chat_messages(
       and can_access_conversation(p_conversation)
       and (p_after is null or m.created_at > p_after)
       and (p_before is null or m.created_at < p_before)
-    order by m.created_at desc
+    order by case when p_after is null then m.created_at end desc,
+             case when p_after is not null then m.created_at end asc
     limit case when p_after is null then least(greatest(coalesce(p_limit, 50), 1), 200) else 500 end
   ) t order by t.created_at asc;
 $$;

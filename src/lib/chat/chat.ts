@@ -54,6 +54,24 @@ export function mergeMessages(current: readonly ChatMessage[], incoming: readonl
   return [...byId.values()].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
 }
 
+/**
+ * The polling cursor: the newest createdAt the SERVER has returned. Own sends
+ * never move it — otherwise a colleague's message stamped just before ours
+ * would fall behind the cursor and never be fetched.
+ */
+export function advanceCursor(cursor: string | undefined, fromServer: readonly ChatMessage[]): string | undefined {
+  let best = cursor;
+  for (const m of fromServer) if (!best || Date.parse(m.createdAt) > Date.parse(best)) best = m.createdAt;
+  return best;
+}
+
+export const POLL_OVERLAP_MS = 30_000;
+
+/** Re-reads a 30 s overlap: created_at is stamped at insert, not commit, so rows can land out of order. */
+export function pollAfter(cursor: string | undefined): string | undefined {
+  return cursor ? new Date(Date.parse(cursor) - POLL_OVERLAP_MS).toISOString() : undefined;
+}
+
 export function sortConversations(list: readonly ConversationSummary[], viewerIsHr: boolean): ConversationSummary[] {
   const time = (c: ConversationSummary) => (c.lastMessageAt ? Date.parse(c.lastMessageAt) : -Infinity);
   return [...list].sort((a, b) => {

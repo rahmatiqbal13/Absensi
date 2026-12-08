@@ -90,6 +90,8 @@ describe("chat RLS (0078)", () => {
 
   it("rejects blank bodies and someone else's sender_id, and never edits or deletes", async () => {
     expect((await c.a.from("messages").insert({ conversation_id: directAB, sender_id: ids.a, body: "   " })).error).not.toBeNull();
+    expect((await c.a.from("messages").insert({ conversation_id: directAB, sender_id: ids.a, body: "\n\n\t" })).error).not.toBeNull();
+    expect((await c.a.from("messages").insert({ conversation_id: directAB, sender_id: ids.a, body: "x".repeat(2001) })).error).not.toBeNull();
     expect((await c.a.from("messages").insert({ conversation_id: directAB, sender_id: ids.b, body: "x" })).error).not.toBeNull();
     const upd = await c.a.from("messages").update({ body: "ubah" }).eq("conversation_id", directAB).select("id");
     expect(upd.data ?? []).toEqual([]);
@@ -102,6 +104,13 @@ describe("chat RLS (0078)", () => {
       .insert({ conversation_id: directAB, sender_id: ids.b, body: "terbaru" }).select("created_at").single();
     const conv = await c.b.from("conversations").select("last_message_at").eq("id", directAB).single();
     expect(new Date(conv.data!.last_message_at).getTime()).toBe(new Date(m.data!.created_at).getTime());
+  });
+
+  it("ignores a client-supplied created_at", async () => {
+    const m = await c.a.from("messages")
+      .insert({ conversation_id: directAB, sender_id: ids.a, body: "masa depan", created_at: "2100-01-01T00:00:00Z" })
+      .select("created_at").single();
+    expect(new Date(m.data!.created_at).getFullYear()).toBeLessThan(2100);
   });
 
   it("keeps a thread readable but read-only once the other party is nonaktif", async () => {
