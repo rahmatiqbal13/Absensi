@@ -5,6 +5,8 @@ import { AppFooter } from "@/components/app-footer";
 import { BrandMark } from "@/components/brand-mark";
 import { isMagang } from "@/lib/employees/contracts";
 import { NotificationBell } from "@/components/notification-bell";
+import { ChatLink } from "@/components/chat-link";
+import { unreadTotal } from "@/lib/chat/actions";
 import {
   getMyNotifications,
   markMyNotificationsRead,
@@ -35,7 +37,7 @@ export default async function AccountLayout({ children }: { children: React.Reac
         avatarUrl={avatarUrl ?? undefined}
         brand={<BrandMark size="md" />}
         footer={<AppFooter />}
-        notifications={<NotificationBell load={getMyNotifications} markRead={markMyNotificationsRead} push={{ save: savePushSubscription, remove: removePushSubscription }} />}
+        notifications={<><ChatLink load={unreadTotal} /><NotificationBell load={getMyNotifications} markRead={markMyNotificationsRead} push={{ save: savePushSubscription, remove: removePushSubscription }} /></>}
       >
         {children}
       </AdminShell>
@@ -43,7 +45,7 @@ export default async function AccountLayout({ children }: { children: React.Reac
   }
 
   return (
-    <EmployeeShell brand={<BrandMark size="sm" />} footer={<AppFooter />} notifications={<NotificationBell load={getMyNotifications} markRead={markMyNotificationsRead} push={{ save: savePushSubscription, remove: removePushSubscription }} />} hideSlipGaji={isMagang(employee.statusKontrak)}>
+    <EmployeeShell brand={<BrandMark size="sm" />} footer={<AppFooter />} notifications={<><ChatLink load={unreadTotal} /><NotificationBell load={getMyNotifications} markRead={markMyNotificationsRead} push={{ save: savePushSubscription, remove: removePushSubscription }} /></>} hideSlipGaji={isMagang(employee.statusKontrak)}>
       {children}
     </EmployeeShell>
   );

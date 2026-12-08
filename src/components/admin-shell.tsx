@@ -252,7 +252,7 @@ function SidebarBody({
     <div className="flex min-h-full flex-col gap-6 px-3.5 py-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
       <div className="flex items-start justify-between gap-2 px-2">
         <div className="min-w-0">{brand}</div>
-        {notifications && <div className="-mt-1 -mr-1 shrink-0 [&_button]:text-sidebar-muted [&_button:hover]:bg-sidebar-accent [&_button:hover]:text-sidebar-foreground">{notifications}</div>}
+        {notifications && <div className="-mt-1 -mr-1 shrink-0 flex items-center [&_button]:text-sidebar-muted [&_button:hover]:bg-sidebar-accent [&_button:hover]:text-sidebar-foreground [&>a]:text-sidebar-muted [&>a:hover]:bg-sidebar-accent [&>a:hover]:text-sidebar-foreground">{notifications}</div>}
       </div>
       <ClockCard />
       <AdminNav
@@ -314,7 +314,7 @@ export function AdminShell({
         <header className="sticky top-0 z-30 flex h-[58px] shrink-0 items-center justify-between bg-sidebar px-4 text-sidebar-foreground lg:hidden">
           <ProductLogo size={30} />
           <div className="flex items-center gap-2">
-            {notifications && <div className="[&_button]:text-sidebar-muted [&_button:hover]:bg-sidebar-accent [&_button:hover]:text-sidebar-foreground">{notifications}</div>}
+            {notifications && <div className="flex items-center [&_button]:text-sidebar-muted [&_button:hover]:bg-sidebar-accent [&_button:hover]:text-sidebar-foreground [&>a]:text-sidebar-muted [&>a:hover]:bg-sidebar-accent [&>a:hover]:text-sidebar-foreground">{notifications}</div>}
             <Sheet open={open} onOpenChange={setOpen}>
               <SheetTrigger asChild>
                 <button
