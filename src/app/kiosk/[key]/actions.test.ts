@@ -83,11 +83,11 @@ describe("getKioskQr", () => {
     expect(await getKioskQr("good-key")).toEqual({ ok: false });
   });
 
-  it("returns a PNG data URL and a remainingMs in (0, QR_WINDOW_MS] for a valid key", async () => {
+  it("returns an SVG data URL and a remainingMs in (0, QR_WINDOW_MS] for a valid key", async () => {
     const r = await getKioskQr("good-key");
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(r.dataUrl.startsWith("data:image/png;base64,")).toBe(true);
+    expect(r.dataUrl.startsWith("data:image/svg+xml;base64,")).toBe(true);
     expect(r.remainingMs).toBeGreaterThan(0);
     expect(r.remainingMs).toBeLessThanOrEqual(QR_WINDOW_MS);
   });

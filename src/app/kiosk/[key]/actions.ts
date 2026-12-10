@@ -33,6 +33,9 @@ export async function getKioskQr(key: string): Promise<KioskResult> {
   if (error || !branch || !branch.qr_enabled || !branch.qr_secret) return { ok: false };
 
   const payload = `${branch.id}|${qrToken(branch.qr_secret)}`;
-  const dataUrl = await QRCode.toDataURL(payload, { margin: 1, width: 512 });
+  // SVG, not PNG: no raster + zlib encode on every refresh (a kiosk asks twice a
+  // minute, all day) — the bulk of this action's Vercel CPU. Scales crisply.
+  const svg = await QRCode.toString(payload, { type: "svg", margin: 1 });
+  const dataUrl = `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
   return { ok: true, dataUrl, remainingMs: windowRemainingMs() };
 }

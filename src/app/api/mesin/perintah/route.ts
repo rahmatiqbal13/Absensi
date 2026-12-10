@@ -17,7 +17,11 @@ import { parseBridgeReport, saveBridgeStatus } from "@/lib/mesin/bridge-status";
  *   POST /api/mesin/perintah  { pengguna: <realtime_enroll_data JSON>, sn }
  *        A user just enrolled on the machine (PIN + name only).
  *   POST /api/mesin/perintah  { status: { mesinAt, ip, port, mesinIp }, sn }
- *        The bridge's heartbeat, every minute (0066).
+ *        The bridge's heartbeat, every minute (0066). With `ambilPerintah: true`
+ *        the reply also carries the next command ({ ok, perintah }), so the
+ *        bridge needs no separate GET poll: one invocation a minute instead of
+ *        several (Vercel Active CPU). Opt-in, because an older bridge would
+ *        ignore the field and the claimed command would sit until reclaimed.
  *
  * Authorization: Bearer $MESIN_ABSENSI_TOKEN (same token as /api/mesin/scans).
  */
@@ -52,7 +56,12 @@ export async function POST(request: NextRequest) {
   try {
     if ("status" in body) {
       await saveBridgeStatus(db, parseBridgeReport(body.status, sn));
-      return NextResponse.json({ ok: true });
+      if (body.ambilPerintah !== true) return NextResponse.json({ ok: true });
+      const perintah = await takeNextCommand(db).catch((e) => {
+        console.error("api/mesin/perintah heartbeat command", e);
+        return null; // the heartbeat itself succeeded; the next one retries
+      });
+      return NextResponse.json({ ok: true, perintah });
     }
     if ("pengguna" in body) {
       const users = extractMachineUsers(body.pengguna);

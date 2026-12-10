@@ -90,7 +90,7 @@ export function MachineUsers({
             startTransition(async () => {
               const r = await request();
               if (!r.ok) return void toast.error(r.error);
-              toast.success("Permintaan dikirim. Mesin membalas lewat jembatan dalam beberapa detik.");
+              toast.success("Permintaan dikirim. Jembatan mengambilnya dalam 1 menit, lalu mesin membalas.");
               router.refresh();
             })
           }

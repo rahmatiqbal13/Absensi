@@ -403,6 +403,13 @@ let command = null; // { id, cmd_code, params, sentAt }
 let fetchingCmd = false;
 const CMD_RESEND_MS = 150_000;
 
+function adoptCommand(perintah) {
+  if (command || !perintah?.id) return;
+  command = { ...perintah, sentAt: 0 };
+  log(`Perintah dari aplikasi: ${command.cmd_code} ${JSON.stringify(command.params)} — diserahkan saat mesin bertanya.`);
+}
+
+/** Only right after a command finished (a queued follow-up, e.g. the next month of logs); otherwise the heartbeat asks. */
 async function fetchCommand() {
   if (fetchingCmd || command || !appConfigured()) return;
   fetchingCmd = true;
@@ -413,8 +420,7 @@ async function fetchCommand() {
     });
     const body = await res.json().catch(() => ({}));
     if (res.ok && body.ok && body.perintah) {
-      command = { ...body.perintah, sentAt: 0 };
-      log(`Perintah dari aplikasi: ${command.cmd_code} ${JSON.stringify(command.params)} — diserahkan saat mesin bertanya.`);
+      adoptCommand(body.perintah);
     } else if (res.status === 404) {
       // Aplikasi versi lama tanpa saluran perintah: diam saja.
     } else if (!res.ok) {
@@ -464,7 +470,11 @@ async function reportStatus() {
   }
   lastIp = ip;
   try {
-    await postToApp({ status: { mesinAt: lastMesin.at, ip, port: cfg.port, mesinIp: lastMesin.ip } });
+    // While no command is held, the heartbeat also asks for the next one: no
+    // separate poll, so the app sees one request a minute (Vercel CPU quota).
+    const ask = !command;
+    const body = await postToApp({ status: { mesinAt: lastMesin.at, ip, port: cfg.port, mesinIp: lastMesin.ip }, ambilPerintah: ask });
+    if (ask) adoptCommand(body.perintah);
   } catch (e) {
     if (!/HTTP 400/.test(e.message)) log("Gagal melapor status:", e.message);
   }
@@ -557,7 +567,6 @@ function startPush() {
           return replyCommand(socket, command);
         }
         reply(socket, transId, true);
-        fetchCommand();
         return;
       }
       if (code === "send_cmd_result") {
@@ -612,11 +621,9 @@ function startPush() {
     }
   });
   setInterval(flush, cfg.kirimDetik * 1000);
-  setInterval(fetchCommand, cfg.kirimDetik * 1000);
   setInterval(reportStatus, STATUS_DETIK * 1000);
   reportStatus();
   flush();
-  fetchCommand();
 }
 
 // ---- mode easylink: tarik dari Fingerspot EasyLink SDK -------------------
