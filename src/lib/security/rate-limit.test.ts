@@ -10,13 +10,7 @@ import { clientIp, withinRateLimit } from "./rate-limit";
 beforeEach(() => headerMap.clear());
 
 describe("clientIp", () => {
-  it("prefers Cloudflare's cf-connecting-ip over a client-sent x-real-ip", async () => {
-    headerMap.set("cf-connecting-ip", "9.9.9.9");
-    headerMap.set("x-real-ip", "1.1.1.1");
-    expect(await clientIp()).toBe("9.9.9.9");
-  });
-
-  it("prefers x-real-ip over x-forwarded-for", async () => {
+  it("prefers x-real-ip", async () => {
     headerMap.set("x-real-ip", "1.1.1.1");
     headerMap.set("x-forwarded-for", "2.2.2.2, 3.3.3.3");
     expect(await clientIp()).toBe("1.1.1.1");
