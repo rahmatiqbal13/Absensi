@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
-import { ClipboardList } from "lucide-react";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { ClipboardList, Paperclip } from "lucide-react";
+import { createServerSupabaseClient, createServiceRoleSupabaseClient } from "@/lib/supabase/server";
+import { signLeaveAttachments } from "@/lib/leave/attachments";
 import { getCurrentEmployee } from "@/lib/auth/session";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
@@ -23,7 +24,7 @@ export default async function PersetujuanPengajuanPage() {
   let query = db
     .from("work_requests")
     .select(
-      "id, jenis, tanggal_mulai, tanggal_selesai, jam_mulai, jam_selesai, tujuan, alasan, created_at, employees!work_requests_employee_id_fkey(nama, jabatan)",
+      "id, jenis, tanggal_mulai, tanggal_selesai, jam_mulai, jam_selesai, tujuan, alasan, lampiran_url, created_at, employees!work_requests_employee_id_fkey(nama, jabatan)",
     )
     .eq("status", "pending")
     .neq("employee_id", me.id)
@@ -41,8 +42,16 @@ export default async function PersetujuanPengajuanPage() {
     jam_selesai: string | null;
     tujuan: string | null;
     alasan: string;
+    lampiran_url: string | null;
     employees: { nama: string; jabatan: string | null } | null;
   }[];
+
+  // The rows above came through RLS (own approvals / HR), so signing their
+  // attachment paths with the service role exposes nothing more.
+  const attachmentUrls = await signLeaveAttachments(
+    createServiceRoleSupabaseClient(),
+    rows.map((r) => r.lampiran_url),
+  );
 
   return (
     <div className="space-y-6">
@@ -72,6 +81,19 @@ export default async function PersetujuanPengajuanPage() {
                   </div>
                   <p className="text-sm font-medium">{describeRequest(r)}</p>
                   <p className="text-sm text-muted-foreground">{r.alasan}</p>
+                  {r.lampiran_url && attachmentUrls.get(r.lampiran_url) && (
+                    <a
+                      href={attachmentUrls.get(r.lampiran_url)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 self-start text-sm font-semibold text-brand-text underline-offset-4 hover:underline"
+                    >
+                      <Paperclip className="size-4" aria-hidden="true" /> Lihat surat tugas
+                    </a>
+                  )}
+                  {r.jenis === "dinas_luar" && !r.lampiran_url && (
+                    <p className="text-xs text-muted-foreground">Tanpa surat tugas.</p>
+                  )}
                   <DecisionForm approve={decideRequest.bind(null, r.id, true)} reject={decideRequest.bind(null, r.id, false)} />
                 </CardContent>
               </Card>

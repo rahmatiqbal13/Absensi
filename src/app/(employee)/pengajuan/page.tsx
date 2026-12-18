@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { ClipboardList } from "lucide-react";
+import { ClipboardList, Paperclip } from "lucide-react";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentEmployee } from "@/lib/auth/session";
 import { toJakartaDateOnly } from "@/lib/attendance/jakarta-date";
@@ -32,7 +32,7 @@ export default async function PengajuanPage({ searchParams }: { searchParams: Pr
   const [listRes, sched] = await Promise.all([
     db
       .from("work_requests")
-      .select("id, jenis, tanggal_mulai, tanggal_selesai, jam_mulai, jam_selesai, tujuan, alasan, status, catatan_approval")
+      .select("id, jenis, tanggal_mulai, tanggal_selesai, jam_mulai, jam_selesai, tujuan, alasan, status, catatan_approval, lampiran_url")
       .eq("employee_id", me.id)
       .eq("jenis", jenis)
       .order("tanggal_mulai", { ascending: false })
@@ -51,6 +51,7 @@ export default async function PengajuanPage({ searchParams }: { searchParams: Pr
     alasan: string;
     status: WorkRequestStatus;
     catatan_approval: string | null;
+    lampiran_url: string | null;
   }[];
 
   return (
@@ -79,6 +80,11 @@ export default async function PengajuanPage({ searchParams }: { searchParams: Pr
                       <Badge variant={BADGE[r.status]}>{STATUS_LABEL[r.status]}</Badge>
                     </div>
                     <p className="text-sm text-muted-foreground">{r.alasan}</p>
+                    {r.lampiran_url && (
+                      <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                        <Paperclip className="size-3.5" aria-hidden="true" /> Surat tugas terlampir
+                      </p>
+                    )}
                     {r.catatan_approval && <p className="text-sm italic text-muted-foreground">“{r.catatan_approval}”</p>}
                     {r.status === "pending" && <CancelRequestButton cancel={cancelRequest.bind(null, r.id)} />}
                   </CardContent>

@@ -10,6 +10,16 @@ export const STATUS_LABEL: Record<WorkRequestStatus, string> = {
   dibatalkan: "Dibatalkan",
 };
 
+/**
+ * Dinas luar needs a surat tugas: it is what lets the employee clock in away
+ * from the office. Flip to false to make the attachment optional.
+ */
+export const DINAS_LUAR_REQUIRES_SURAT_TUGAS = true;
+
+export function requiresSuratTugas(jenis: WorkRequestJenis): boolean {
+  return jenis === "dinas_luar" && DINAS_LUAR_REQUIRES_SURAT_TUGAS;
+}
+
 export type WorkRequestInput = {
   jenis: WorkRequestJenis;
   tanggal_mulai: string;

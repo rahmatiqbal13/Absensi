@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { canDecide, validateWorkRequest } from "./work-requests";
+import { canDecide, requiresSuratTugas, validateWorkRequest } from "./work-requests";
 
 const TODAY = "2026-11-18";
 
@@ -40,5 +40,12 @@ describe("canDecide", () => {
     expect(canDecide({ id: "e1", role: "hr_admin" }, req)).toBe(false);
     expect(canDecide({ id: "a2", role: "atasan" }, req)).toBe(false);
     expect(canDecide({ id: "hr", role: "hr_admin" }, { ...req, status: "approved" })).toBe(false);
+  });
+});
+
+describe("requiresSuratTugas", () => {
+  it("asks for a surat tugas on dinas luar only", () => {
+    expect(requiresSuratTugas("dinas_luar")).toBe(true);
+    expect(requiresSuratTugas("lembur")).toBe(false);
   });
 });

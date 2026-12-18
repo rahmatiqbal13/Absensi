@@ -15,8 +15,16 @@ export function describeRequest(r: Pick<WorkRequestInput, "jenis" | "tanggal_mul
   return `${range} · ${r.tujuan}`;
 }
 
-/** Files a request. The approver is resolved here, like leave (atasan, else designated approver). */
-export async function submitWorkRequest(service: SupabaseClient, me: CurrentEmployee, v: WorkRequestInput): Promise<Result> {
+/**
+ * Files a request. The approver is resolved here, like leave (atasan, else
+ * designated approver). `lampiranUrl` is an already-uploaded surat tugas path.
+ */
+export async function submitWorkRequest(
+  service: SupabaseClient,
+  me: CurrentEmployee,
+  v: WorkRequestInput,
+  lampiranUrl: string | null = null,
+): Promise<Result> {
   const { data: emp, error: empErr } = await service
     .from("employees")
     .select("id, nama, role, atasan_id, designated_approver_id")
@@ -44,7 +52,7 @@ export async function submitWorkRequest(service: SupabaseClient, me: CurrentEmpl
   });
   const { data: inserted, error } = await service
     .from("work_requests")
-    .insert({ ...v, employee_id: me.id, approver_id: approverId })
+    .insert({ ...v, employee_id: me.id, approver_id: approverId, ...(lampiranUrl ? { lampiran_url: lampiranUrl } : {}) })
     .select("id")
     .single();
   if (error || !inserted) {

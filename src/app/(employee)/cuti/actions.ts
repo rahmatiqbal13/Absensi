@@ -1,25 +1,16 @@
 "use server";
 
-import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient, createServiceRoleSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentEmployee } from "@/lib/auth/session";
 import { submitLeaveRequest, type SubmitLeaveResult } from "@/lib/leave/submit";
 import { notifyApproverOfLeave } from "@/lib/leave/notify";
-import { LEAVE_ATTACHMENT_BUCKET } from "@/lib/leave/attachments";
+import { hasFile, removeAttachment, uploadAttachment } from "@/lib/leave/attachments";
 import { calculateLeaveDays, requiresBalanceCheck } from "@/lib/leave/balance";
 import { countWorkingDays } from "@/lib/leave/balance";
 import { getLeaveBalance } from "@/lib/leave/balance-lookup";
 import { loadEmployeeSchedule } from "@/lib/schedule/resolve";
 import { isMagang } from "@/lib/employees/contracts";
-
-const MAX_ATTACHMENT_BYTES = 3 * 1024 * 1024;
-const ATTACHMENT_EXT: Record<string, string> = {
-  "application/pdf": "pdf",
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-};
 
 export async function submitLeave(formData: FormData): Promise<{ ok: true } | { ok: false; error: string }> {
   const db = await createServerSupabaseClient();
@@ -45,18 +36,10 @@ export async function submitLeave(formData: FormData): Promise<{ ok: true } | { 
   const file = formData.get("lampiran");
   let lampiranPath: string | undefined;
   const service = createServiceRoleSupabaseClient();
-  if (file instanceof File && file.size > 0) {
-    const ext = ATTACHMENT_EXT[file.type];
-    if (!ext) return { ok: false, error: "Lampiran harus PDF, JPG, PNG, atau WEBP." };
-    if (file.size > MAX_ATTACHMENT_BYTES) return { ok: false, error: "Ukuran lampiran maksimal 3 MB." };
-    lampiranPath = `${employee.id}/${Date.now()}-${randomBytes(6).toString("hex")}.${ext}`;
-    const { error: upErr } = await service.storage
-      .from(LEAVE_ATTACHMENT_BUCKET)
-      .upload(lampiranPath, file, { contentType: file.type, upsert: false });
-    if (upErr) {
-      console.error("submitLeave: attachment upload failed", upErr);
-      return { ok: false, error: "Gagal mengunggah lampiran. Coba lagi." };
-    }
+  if (hasFile(file)) {
+    const up = await uploadAttachment(service, employee.id, file);
+    if (!up.ok) return up;
+    lampiranPath = up.path;
   }
 
   const result: SubmitLeaveResult = await submitLeaveRequest(db, {
@@ -70,10 +53,7 @@ export async function submitLeave(formData: FormData): Promise<{ ok: true } | { 
 
   if (!result.ok) {
     // Don't leave an orphaned file behind a rejected request.
-    if (lampiranPath) {
-      const { error: rmErr } = await service.storage.from(LEAVE_ATTACHMENT_BUCKET).remove([lampiranPath]);
-      if (rmErr) console.error("submitLeave: orphan attachment cleanup failed", rmErr);
-    }
+    if (lampiranPath) await removeAttachment(service, lampiranPath);
     return { ok: false, error: result.error };
   }
 

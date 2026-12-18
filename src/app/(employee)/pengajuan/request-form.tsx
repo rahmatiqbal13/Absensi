@@ -7,7 +7,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import type { WorkRequestJenis } from "@/lib/requests/work-requests";
+import { compressPhoto } from "@/lib/attendance/compress-photo";
+import { requiresSuratTugas, type WorkRequestJenis } from "@/lib/requests/work-requests";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -35,6 +36,11 @@ export function RequestForm({
         setError(null);
         fd.set("jenis", jenis);
         startTransition(async () => {
+          // A phone photo of a letter is often several MB; PDFs go as-is.
+          const file = fd.get("lampiran");
+          if (file instanceof File && file.size > 0 && file.type.startsWith("image/")) {
+            fd.set("lampiran", await compressPhoto(file));
+          }
           const r = await submit(fd);
           if (r.ok) {
             toast.success("Pengajuan terkirim ke atasan Anda.");
@@ -79,6 +85,22 @@ export function RequestForm({
           <Field id="alasan" label="Keperluan" required>
             <Textarea name="alasan" maxLength={1000} required className="min-h-20" />
           </Field>
+          <Field
+            id="lampiran"
+            label={requiresSuratTugas(jenis) ? "Surat tugas" : "Surat tugas (opsional)"}
+            required={requiresSuratTugas(jenis)}
+          >
+            <Input
+              name="lampiran"
+              type="file"
+              accept="application/pdf,image/jpeg,image/png,image/webp"
+              required={requiresSuratTugas(jenis)}
+              aria-describedby="lampiran-hint"
+            />
+          </Field>
+          <p id="lampiran-hint" className="-mt-2 text-xs text-muted-foreground">
+            PDF atau foto, maks. 3 MB. Hanya atasan dan HR yang bisa membukanya.
+          </p>
           <p className="text-xs text-muted-foreground">
             Setelah disetujui, Anda tetap absen (selfie + lokasi) tetapi dari mana saja, tanpa perlu alasan.
           </p>
